@@ -1,13 +1,246 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>Redirecting…</title>
-<link rel="canonical" href="https://rembert.daems.me/">
-<meta http-equiv="refresh" content="0; url=https://rembert.daems.me/">
-<meta name="google-site-verification" content="k1g22awcWb-qWOs3IJea8in5mvcfHw1o7GqBzKj3fxw" />
+  <meta charset="utf-8">
+  <title>Rembert Daems</title>
+  <meta name="description" content="Rembert Daems — computer vision and machine learning researcher.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://rembert.daems.me/">
+  <meta name="google-site-verification" content="k1g22awcWb-qWOs3IJea8in5mvcfHw1o7GqBzKj3fxw">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Rembert Daems",
+    "url": "https://rembert.daems.me/",
+    "image": "https://rembert.daems.me/img/prof_pic.jpg",
+    "description": "Computer vision and machine learning researcher",
+    "jobTitle": "Member of Technical Staff",
+    "worksFor": {"@type": "Organization", "name": "Arthro ID", "url": "https://arthroid.ai"},
+    "homeLocation": {"@type": "Place", "name": "Brugge, Belgium"},
+    "sameAs": [
+      "https://scholar.google.com/citations?user=X_5BNcAAAAJ",
+      "https://www.linkedin.com/in/rembert-daems",
+      "https://x.com/rembertdaems",
+      "https://github.com/rdaems",
+      "https://rdaems.github.io/"
+    ]
+  }
+  </script>
+  <link rel="icon" href="img/favicon.svg?v=575bbc79" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css?v=bb103eec">
 </head>
 <body>
-<p>This page has moved to <a href="https://rembert.daems.me/">https://rembert.daems.me/</a>.</p>
+<div class="container">
+
+  <header class="card">
+    <img class="profile" src="img/prof_pic.jpg" width="700" height="700" alt="Rembert Daems">
+    <div>
+      <h1>Rembert Daems</h1>
+      <p class="role">Computer vision and machine learning researcher</p>
+      <nav>
+        <a href="mailto:rembertdaems@gmail.com">email</a>
+        <a href="https://x.com/rembertdaems">x</a>
+        <a href="https://www.linkedin.com/in/rembert-daems">linkedin</a>
+        <a href="https://scholar.google.com/citations?user=X_5BNcAAAAJ">scholar</a>
+      </nav>
+    </div>
+  </header>
+
+  <section id="about" class="about">
+    <p>I am Member of Technical Staff at
+      <a href="https://arthroid.ai">Arthro ID</a>, a medtech startup focused on orthopedic surgery.
+      Before that I was a postdoc in the group of
+      <a href="https://tdmeeste.github.io/">Thomas Demeester</a>.
+      My <a href="assets/phd-thesis.pdf">PhD</a> was at the intersection of visual perception,
+      stochastic dynamical systems and physics priors. I started ongoing
+      collaborations with <a href="https://tolgabirdal.github.io/">Tolga Birdal</a>
+      and <a href="https://www.birmingham.ac.uk/staff/profiles/metabolism-systems/opper-manfred">Manfred Opper</a>
+      on SDEs driven by fractional Brownian motion, leading to an
+      <a href="https://openreview.net/forum?id=rtx8B94JMS">ICLR spotlight</a>,
+      and subsequent work led by <a href="https://www.linkedin.com/in/gabriel-nobis-60258a284">Gabriel Nobis</a> on
+      <a href="https://arxiv.org/abs/2310.17638">generative fractional diffusion models</a> and
+      <a href="https://arxiv.org/abs/2511.01795">fractional Schrödinger bridges</a>.</p>
+
+    <p>During my PhD I co-founded <a href="https://www.hippo-dx.com">Hippo Dx</a>,
+      where we built the automated skin prick test (SPAT).
+      Before my PhD I worked as innovation engineer at
+      <a href="https://www.cnhindustrial.com/">CNH Industrial</a> on
+      combine-harvester automation, and as AI lead at Octinion on
+      agricultural computer vision projects.</p>
+
+    <p>I live in <span class="tip" data-tip="pronounced 'bruh-huh'">Brugge</span> with
+      my <a href="https://berdiekesoete.be">wife</a> and three kids.</p>
+  </section>
+
+
+  <section id="publications">
+    <h2>Selected publications</h2>
+    <p><em>Full list on <a href="https://scholar.google.com/citations?user=X_5BNcAAAAJ">Google Scholar</a>.</em></p>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-xray.svg" alt="Pen sketch: an X-ray source, its rays through a knee bone onto a film" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://arxiv.org/abs/2607.22803">Learning Dense 2D-3D Correspondence for X-ray-to-CT Registration of Knee Bones</a></h3>
+        <p class="venue">AI4M3D Workshop at the European Conference on Computer Vision <strong>(ECCV)</strong>, 2026</p>
+        <p class="authors"><span class="me">Rembert Daems</span>, Jonas Grammens, Caro Roten, Andrew Meyer, Thomas Luyckx, Matthias Verstraete</p>
+        <p class="links">
+          <a href="https://arxiv.org/abs/2607.22803">paper</a>
+        </p>
+        <details><summary>abstract</summary><p>Recovers the 6-DoF pose of each knee bone from a single plain radiograph by learning dense correspondences between X-ray pixels and the patient's segmented CT, supervised only by projection geometry and accounting for the transmissive nature of X-rays; the pose then follows in one closed-form PnP + RANSAC step, with no initial guess. One shared model per bone, trained on 758 patients, generalises to unseen patients.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-fdbm.svg" alt="Pen sketch: a wild cat turning into a house cat" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://arxiv.org/abs/2511.01795">Fractional Diffusion Bridge Models</a></h3>
+        <p class="venue">Advances in Neural Information Processing Systems <strong>(NeurIPS)</strong>, 2025</p>
+        <p class="authors">Gabriel Nobis, Maximilian Springenberg, Arina Belova, <span class="me">Rembert Daems</span>, Christoph Knochenhauer, Manfred Opper, Tolga Birdal, Wojciech Samek</p>
+        <p class="links">
+          <a href="https://arxiv.org/abs/2511.01795">paper</a>
+        </p>
+        <details><summary>abstract</summary><p>A generative diffusion-bridge framework driven by an approximation of non-Markovian fractional Brownian motion, capturing the memory and long-range dependence that standard Brownian-motion bridges miss.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-ccpose.svg" alt="Pen sketch: a box with its pose axes" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://doi.org/10.1007/s00138-025-01763-z">CCPose: High-Precision Six-Dimensional Pose Estimation for Industrial Objects</a></h3>
+        <p class="venue"><strong>Machine Vision and Applications</strong>, 2025</p>
+        <p class="authors">Peter De Roovere, <span class="me">Rembert Daems</span>, Jonathan Croenen, Francis wyffels</p>
+        <p class="links">
+          <a href="https://backoffice.biblio.ugent.be/download/01K95E1N8MC6SPRT3CSBPJGP4B/01K95EEYKMWKSKDRJY5YPZV3JF">paper</a>
+        </p>
+        <details><summary>abstract</summary><p>A three-stage method for 6D pose estimation of texture-less industrial objects: predicting center and curvature heatmaps with a fully convolutional network, triangulating 3D object centers across views, then refining poses by render-and-compare; it reaches millimeter-level, state-of-the-art accuracy on T-LESS and is deployed in a real robotic pick-and-place system.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-spat.svg" alt="Pen sketch: a forearm with skin-prick marks, one wheal circled" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://doi.org/10.1038/s41467-025-64334-w">Artificial Intelligence–assisted readout method for the evaluation of skin prick automated test results</a></h3>
+        <p class="venue"><strong>Nature Communications</strong>, 2025</p>
+        <p class="authors">Sven F. Seys, Valérie Hox, Adam M. Chaker, Glynnis De Greve, Winde Lemmens, Anne-Lise Poirrier, Eline Beckers, <span class="me">Rembert Daems</span>, Zuzana Diamant, Carmen Dierickx, Peter W. Hellings, Caroline Huart, Claudia Jerin, Mark Jorissen, Dirk Loeckx, Hanne Oscé, Karolien Roux, Mark Thompson, Sophie Tombu, Saartje Uyttebroek, Andrzej Zarowski, Senne Gorris, Laura Van Gerven</p>
+        <p class="links">
+          <a href="https://doi.org/10.1038/s41467-025-64334-w">paper</a>
+        </p>
+        <details><summary>abstract</summary><p>An AI-assisted readout method that measures wheal diameters from Skin Prick Automated Test (SPAT) images, validated against physician measurements, to support consistent allergy diagnosis.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-gfdm.svg" alt="Pen sketch: a rough and a smooth fractional path" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://arxiv.org/abs/2310.17638">Generative Fractional Diffusion Models</a></h3>
+        <p class="venue">Advances in Neural Information Processing Systems <strong>(NeurIPS)</strong>, 2024</p>
+        <p class="authors">Gabriel Nobis, Maximilian Springenberg, Marco Aversa, Michael Detzel, <span class="me">Rembert Daems</span>, Roderick Murray-Smith, Shinichi Nakajima, Sebastian Lapuschkin, Stefano Ermon, Tolga Birdal, Manfred Opper, Christoph Knochenhauer, Luis Oala, Wojciech Samek</p>
+        <p class="links">
+          <a href="https://arxiv.org/abs/2310.17638">paper</a>
+        </p>
+        <details><summary>abstract</summary><p>The first continuous-time score-based generative model driven by fractional diffusion: replacing Brownian motion with fractional Brownian motion (Hurst index <em>H</em>) for better diversity and convergence.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-vsde.svg" alt="Pen sketch: a fan of sample paths from one point" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://arxiv.org/abs/2310.12975">Variational Inference for SDEs Driven by Fractional Noise</a></h3>
+        <p class="venue">The Twelfth International Conference on Learning Representations <strong>(ICLR)</strong>, 2024</p>
+        <p class="authors"><span class="me">Rembert Daems</span>, Manfred Opper, Guillaume Crevecoeur, Tolga Birdal</p>
+        <p class="links">
+          <a href="https://arxiv.org/abs/2310.12975">paper</a>
+          <a href="https://videoneuralsde.github.io/">project page</a>
+        </p>
+        <details><summary>abstract</summary><p>The first variational inference framework for non-Markovian neural SDEs driven by fractional Brownian motion, approximating the fBM by a linear combination of Markov processes; derives the variational posterior and ELBO.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-keycld.svg" alt="Pen sketch: a pendulum with its keypoints" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://arxiv.org/abs/2206.11030">KeyCLD: Learning constrained Lagrangian dynamics in keypoint coordinates from images</a></h3>
+        <p class="venue"><strong>Neurocomputing</strong>, 2024</p>
+        <p class="authors"><span class="me">Rembert Daems</span>, Jeroen Taets, Guillaume Crevecoeur, Francis wyffels</p>
+        <p class="links">
+          <a href="https://arxiv.org/abs/2206.11030">paper</a>
+          <a href="https://github.com/rdaems/keycld">code</a>
+          <a href="writing/keycld">writeup</a>
+        </p>
+        <details><summary>abstract</summary><p>Learns Lagrangian dynamics from images: keypoints give Cartesian coordinates with explicit holonomic constraints, trained unsupervised end-to-end, enabling long-term video prediction and energy-based control.</p></details>
+      </div>
+    </article>
+
+    <article class="pub">
+      <img class="sketch" src="img/draw/m-orient.svg" alt="Pen sketch: an aeroplane turning" width="90" height="50" loading="lazy">
+      <div>
+        <h3><a href="https://biblio.ugent.be/publication/8683423/file/8683425">Unsupervised Orientation Learning Using Autoencoders</a></h3>
+        <p class="venue">Differential Geometry meets Deep Learning (<strong>DiffGeo4DL</strong> NeurIPS Workshop), 2020</p>
+        <p class="authors"><span class="me">Rembert Daems</span>, Francis wyffels</p>
+        <p class="links">
+          <a href="https://biblio.ugent.be/publication/8683423/file/8683425">paper</a>
+          <a href="https://slideslive.com/38941768">slides</a>
+        </p>
+        <details><summary>abstract</summary><p>An unsupervised method to learn the orientation of symmetric objects in images, mapping in-plane rotations into an autoencoder's latent space via a crossing loss, disentangling orientation from other factors.</p></details>
+      </div>
+    </article>
+  </section>
+
+
+  <section id="projects">
+    <h2>Other stuff</h2>
+    <article class="pub project">
+      <img class="sketch" src="img/draw/t-fbmzoom.svg" alt="Pen drawing: contour lines of a fractional Brownian surface under a magnifying glass" width="100" height="100" loading="lazy">
+      <div>
+        <h3><a href="fbm-zoom/">Infinite Zoom into Fractional Brownian Motion</a></h3>
+        <p class="authors">A self-similar noise field you can pan and zoom forever, live in the browser. Tune the roughness with the Hurst index <em>H</em>.</p>
+        <p class="links"><a href="fbm-zoom/">demo</a></p>
+      </div>
+    </article>
+
+    <article class="pub project">
+      <img class="sketch" src="img/draw/t-talk.svg" alt="Pen drawing: three fractional Brownian paths, from rough to smooth" width="100" height="100" loading="lazy">
+      <div>
+        <h3><a href="presentation/">Fractional Brownian Motion From First Principles</a></h3>
+        <p class="authors">An interactive talk with live demos, for the <em>Ghent Workshop on Machine Learning and Biology (2026)</em>.</p>
+        <p class="links"><a href="presentation/">talk</a></p>
+      </div>
+    </article>
+
+    <article class="pub project">
+      <img class="sketch" src="img/draw/t-ou.svg" alt="Pen drawing: an Ornstein–Uhlenbeck sample path inside its mean and two-sigma band" width="100" height="100" loading="lazy">
+      <div>
+        <h3><a href="https://colab.research.google.com/drive/1NGuG5gDWvST06YavowlbJmdtcwpYjJuY?usp=sharing">Hands-on Introduction to SDEs</a></h3>
+        <p class="authors">Stochastic differential equations in practice, with self-contained example code in JAX and Diffrax.</p>
+        <p class="links"><a href="https://colab.research.google.com/drive/1NGuG5gDWvST06YavowlbJmdtcwpYjJuY?usp=sharing">notebook</a></p>
+      </div>
+    </article>
+
+    <article class="pub project">
+      <img class="sketch" src="img/draw/t-primes.svg" alt="Pen drawing: the Sacks spiral, primes as ink dots" width="100" height="100" loading="lazy">
+      <div>
+        <h3><a href="prime-spiral/">Prime Spiral</a></h3>
+        <p class="authors">An interactive, zoomable Sacks prime spiral.</p>
+        <p class="links"><a href="prime-spiral/">demo</a></p>
+      </div>
+    </article>
+
+    <article class="pub project">
+      <img class="sketch" src="img/draw/t-posture.svg" alt="Pen drawing: a figure sitting upright at a desk" width="100" height="100" loading="lazy">
+      <div>
+        <h3><a href="writing/posture-coach">Sitting Posture Coach</a></h3>
+        <p class="authors">Live feedback on your sitting posture, all inference in the browser. Made during COVID for the Full Stack Deep Learning course.</p>
+        <p class="links"><a href="writing/posture-coach">writeup</a></p>
+      </div>
+    </article>
+  </section>
+
+
+
+  <hr class="end">
+</div>
+<script type="module" src="js/scroll.js?v=505e0a70"></script>
 </body>
 </html>

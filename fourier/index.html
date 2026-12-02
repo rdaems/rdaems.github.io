@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fourier Contours</title>
+<meta name="description" content="Every glyph is one closed Fourier curve, drawn as stacked partial sums in thin ink; each coefficient wanders with its own noise towards the next glyph (Ornstein–Uhlenbeck or Brownian bridge).">
+<link rel="canonical" href="https://rembert.daems.me/fourier/">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,500;1,500&family=DM+Serif+Display&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one wide plotting sheet (ink only), a short row of controls beneath it, the rest folded away. */
+:root{
+  --bg:#f3f3ef; --sheet:#fcfcf9;
+  --fg:#1b1d1c; --ink:#111312; --muted:#6c6f6a; --line:#dadad2; --focus:#4a6fb3;
+  --display:"STIX Two Text","Cambria",Georgia,serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111312; --sheet:#161917;
+  --fg:#e8ebe7; --ink:#f2f4f0; --muted:#8d938e; --line:#2a2f2c; --focus:#8fb0ff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111312; --sheet:#161917;
+  --fg:#e8ebe7; --ink:#f2f4f0; --muted:#8d938e; --line:#2a2f2c; --focus:#8fb0ff; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:26px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:18px}
+header h1{font-family:var(--display);font-weight:500;font-size:clamp(28px,4.5vw,40px);margin:0;line-height:1.1;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--muted);max-width:72ch}
+.eq{font-family:var(--display);font-style:italic;font-size:1.08em;color:var(--fg)}
+.stage{position:relative;background:var(--sheet);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+#plot{display:block;width:100%;aspect-ratio:16/9;max-width:100%}
+@media (max-width:640px){#plot{aspect-ratio:4/3}}
+.panel{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.row .gap{flex:1}
+.row>span:not(.gap){display:flex;gap:6px;flex-wrap:wrap}
+[hidden]{display:none!important}
+.label i{font-style:normal;text-transform:none}
+.sliders{gap:14px 28px;align-items:flex-end}
+.sliders .group{flex:1;min-width:170px}
+.more{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 28px;padding-top:12px;align-items:end}
+.more .wide{grid-column:1/-1;max-width:520px}
+summary{cursor:pointer;font-size:13px;color:var(--muted);width:max-content}
+.group{flex:1;min-width:170px}
+.more{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px 28px;padding-top:12px;align-items:end}
+.more .wide{grid-column:1/-1;max-width:520px}
+summary{cursor:pointer;font-size:13px;color:var(--muted);width:max-content}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.group{display:flex;flex-direction:column;gap:6px}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.label output{font-family:var(--mono);letter-spacing:0;text-transform:none;color:var(--fg);font-weight:500;font-variant-numeric:tabular-nums}
+#seq{flex:1 1 220px;min-width:0;box-sizing:border-box;background:var(--sheet);color:var(--fg);
+  border:1px solid var(--line);border-radius:5px;padding:6px 10px;font:15px var(--mono)}
+button{appearance:none;border:1px solid var(--line);background:var(--sheet);color:var(--fg);border-radius:5px;
+  padding:6px 12px;font:500 13px var(--body);cursor:pointer}
+button.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--ink)}
+#spec{width:100%;height:96px;display:block;background:var(--sheet);border:1px solid var(--line);border-radius:5px}
+.toggle{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.toggle input{accent-color:var(--ink);width:16px;height:16px;margin:0}
+.seg{display:flex;gap:0;flex:1.2;min-width:260px}
+.seg button{flex:1;border-radius:0}
+.seg button:first-child{border-radius:5px 0 0 5px}
+.seg button:last-child{border-radius:0 5px 5px 0;margin-left:-1px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Fourier Contours</h1>
+    <p>Every glyph is one closed curve <span class="eq">z(t) = Σ c<sub>n</sub> e<sup>int</sup></span>, drawn as stacked partial sums in thin ink. Each coefficient <span class="eq">c<sub>n</sub></span> wanders with its own noise and is pulled towards the next glyph: by an Ornstein–Uhlenbeck process, which never quite lands, or by a Brownian bridge, which does.</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="plot" aria-label="Fourier partial sums morphing between glyphs"></canvas>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <input type="text" id="seq" spellcheck="false" aria-label="Glyphs, separated by spaces">
+      <span>
+        <button type="button" id="pGreek">Greek</button>
+        <button type="button" id="pCounting">Counting</button>
+        <button type="button" id="pSymbols">Symbols</button>
+        <button type="button" id="pWords">Words</button>
+      </span>
+      <span class="gap"></span>
+      <span>
+        <button type="button" class="primary" id="play">Pause</button>
+        <button type="button" id="skip">Next</button>
+      </span>
+    </div>
+    <div class="row sliders">
+      <div class="seg" role="group" aria-label="Process">
+        <button type="button" id="mOU" aria-pressed="true">Ornstein–Uhlenbeck</button>
+        <button type="button" id="mBridge" aria-pressed="false">Brownian bridge</button>
+      </div>
+      <div class="group">
+        <div class="label"><label for="noise">Noise <i>σ</i></label><output id="noiseOut"></output></div>
+        <input type="range" id="noise" min="0" max="1" step="0.01" value="0.03">
+      </div>
+      <div class="group">
+        <div class="label"><label for="dur" id="durLabel">Time per glyph</label><output id="durOut"></output></div>
+        <input type="range" id="dur" min="1" max="12" step="0.5" value="1.5">
+      </div>
+    </div>
+    <details>
+      <summary>More</summary>
+      <div class="more">
+        <div class="group" id="thetaGroup">
+          <div class="label"><label for="theta">Mean reversion <i>θ</i></label><output id="thetaOut"></output></div>
+          <input type="range" id="theta" min="0.1" max="5" step="0.1" value="3.4">
+        </div>
+        <div class="group" id="holdGroup" hidden>
+          <div class="label"><label for="hold">Pause at each glyph</label><output id="holdOut"></output></div>
+          <input type="range" id="hold" min="0" max="5" step="0.25" value="0">
+        </div>
+        <div class="group">
+          <div class="label"><label for="harm">Highest harmonic <i>|n|</i></label><output id="harmOut"></output></div>
+          <input type="range" id="harm" min="1" max="20" step="1" value="10">
+        </div>
+        <div class="group">
+          <div class="label"><label for="layers">Layers stacked</label><output id="layersOut"></output></div>
+          <input type="range" id="layers" min="1" max="20" step="1" value="10">
+        </div>
+        <div class="group">
+          <div class="label"><label for="trail">Exposure (trail)</label><output id="trailOut"></output></div>
+          <input type="range" id="trail" min="0" max="3" step="0.1" value="0.5">
+        </div>
+        <label class="toggle"><input type="checkbox" id="decay" checked> Scale noise by 1/|n|</label>
+        <div class="group wide">
+          <div class="label"><span>Spectrum <i>|c<sub>n</sub>|, n = −20 … 20</i></span></div>
+          <canvas id="spec" aria-label="Live magnitudes of the Fourier coefficients"></canvas>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const plot=$('plot'),ctx=plot.getContext('2d'),spec=$('spec'),sctx=spec.getContext('2d');
+const KMAX=20, M=4096, FONT='"DM Serif Display","STIX Two Text",Georgia,serif';
+
+const PRESETS={
+  Counting:['1','2','3','4','5','6','7','8','9','10'],
+  Symbols:['∑','∞','♥','★','∫','☂','♫','✿','∂'],
+  Words:['Fourier','wave','noise','Brownian','bridge','spectrum'],
+  Greek:['α','β','γ','δ','λ','ξ','ψ','Ω']
+};
+
+// ---------- rasterise a string and trace its outline (marching squares) ----------
+function traceText(str){
+  const size=/^[\x20-\x7e]+$/.test(str)&&str.length>1?170:240;
+  const off=document.createElement('canvas'),oc=off.getContext('2d',{willReadFrequently:true});
+  oc.font=`${size}px ${FONT}`;
+  const m=oc.measureText(str);
+  const pad=20,w=Math.ceil(m.width)+pad*2,h=Math.ceil(size*1.45)+pad*2;
+  off.width=w;off.height=h;
+  oc.font=`${size}px ${FONT}`;oc.textBaseline='middle';oc.fillStyle='#000';
+  oc.fillText(str,pad,h/2);
+  const data=oc.getImageData(0,0,w,h).data, v=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++) v[i]=data[i*4+3]/255;
+  const at=(x,y)=>v[y*w+x];
+  // edge keys: horizontal edge (x,y)-(x+1,y) -> 2*(y*w+x); vertical edge (x,y)-(x,y+1) -> 2*(y*w+x)+1
+  const pos=new Map(), adj=new Map();
+  const H=(x,y)=>2*(y*w+x), V=(x,y)=>2*(y*w+x)+1;
+  const P=(k)=>{ if(pos.has(k)) return; const c=k>>1, x=c%w, y=(c-x)/w;
+    if(k&1){const a=at(x,y),b=at(x,y+1);pos.set(k,[x,y+(0.5-a)/((b-a)||1e-6)])}
+    else{const a=at(x,y),b=at(x+1,y);pos.set(k,[x+(0.5-a)/((b-a)||1e-6),y])}};
+  const link=(a,b)=>{P(a);P(b);(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a)};
+  for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+    const c=(at(x,y)>.5?8:0)|(at(x+1,y)>.5?4:0)|(at(x+1,y+1)>.5?2:0)|(at(x,y+1)>.5?1:0);
+    if(c===0||c===15) continue;
+    const T=H(x,y),B=H(x,y+1),L=V(x,y),R=V(x+1,y);
+    switch(c){
+      case 1:case 14:link(L,B);break; case 2:case 13:link(B,R);break;
+      case 3:case 12:link(L,R);break; case 4:case 11:link(T,R);break;
+      case 6:case 9:link(T,B);break;  case 7:case 8:link(L,T);break;
+      case 5:link(L,T);link(B,R);break; case 10:link(T,R);link(L,B);break;
+    }
+  }
+  const seen=new Set(), loops=[];
+  for(const start of adj.keys()){
+    if(seen.has(start)) continue;
+    const loop=[];let prev=-1,cur=start;
+    while(!seen.has(cur)){seen.add(cur);loop.push(pos.get(cur));const n=adj.get(cur);const nx=n[0]!==prev?n[0]:n[1];prev=cur;cur=nx;if(cur===undefined)break}
+    if(loop.length>12) loops.push(loop);
+  }
+  return loops;
+}
+
+// ---------- chain all contours into one closed path ----------
+function chain(loops){
+  if(!loops.length) return null;
+  loops.forEach(l=>{ // all counter-clockwise on screen, y down -> negative shoelace
+    let a=0;for(let i=0;i<l.length;i++){const p=l[i],q=l[(i+1)%l.length];a+=p[0]*q[1]-q[0]*p[1]}
+    if(a>0) l.reverse();
+  });
+  loops.sort((a,b)=>Math.min(...a.map(p=>p[0]))-Math.min(...b.map(p=>p[0])));
+  const path=[],entries=[];
+  let prev=null;
+  for(const l of loops){
+    let best=0;
+    if(prev){let bd=1e18;l.forEach((p,i)=>{const d=(p[0]-prev[0])**2+(p[1]-prev[1])**2;if(d<bd){bd=d;best=i}})}
+    else{l.forEach((p,i)=>{if(p[0]<l[best][0])best=i})}
+    for(let i=0;i<=l.length;i++) path.push(l[(best+i)%l.length]);
+    prev=l[best];entries.push(prev);
+  }
+  for(let i=entries.length-2;i>=0;i--) path.push(entries[i]); // walk the connectors back
+  // normalise into the box [-1.5,1.5] x [-0.8,0.8], flip y up
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  path.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  const s=Math.min(3/(x1-x0||1),1.6/(y1-y0||1)),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  return path.map(([x,y])=>[(x-cx)*s,-(y-cy)*s]);
+}
+
+// ---------- uniform arc-length resample + DFT ----------
+const cosT=new Float64Array(M),sinT=new Float64Array(M);
+for(let k=0;k<M;k++){cosT[k]=Math.cos(2*Math.PI*k/M);sinT[k]=Math.sin(2*Math.PI*k/M)}
+function coeffsOf(pts){
+  const n=pts.length,cum=[0];
+  for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];cum.push(cum[i]+Math.hypot(b[0]-a[0],b[1]-a[1]))}
+  const tot=cum[n],re=new Float64Array(M),im=new Float64Array(M);let j=0;
+  for(let k=0;k<M;k++){const s=tot*k/M;while(j<n-1&&cum[j+1]<s)j++;
+    const a=pts[j],b=pts[(j+1)%n],L=cum[j+1]-cum[j],f=L?(s-cum[j])/L:0;re[k]=a[0]+f*(b[0]-a[0]);im[k]=a[1]+f*(b[1]-a[1])}
+  const N=2*KMAX+1,cr=new Float64Array(N),ci=new Float64Array(N);
+  for(let n2=-KMAX;n2<=KMAX;n2++){
+    let sr=0,si=0;const step=((-n2)%M+M)%M;let idx=0;
+    for(let k=0;k<M;k++){const c=cosT[idx],s=sinT[idx];sr+=re[k]*c-im[k]*s;si+=re[k]*s+im[k]*c;idx+=step;if(idx>=M)idx-=M}
+    cr[n2+KMAX]=sr/M;ci[n2+KMAX]=si/M;
+  }
+  return {re:cr,im:ci};
+}
+
+// ---------- state ----------
+let stations=[];      // [{label, re, im}]
+let X={re:new Float64Array(2*KMAX+1),im:new Float64Array(2*KMAX+1)};
+let Y=null;           // phase-aligned target of the current bridge
+let idx=0, phase='hold', clock=0, playing=true, specMax=1;
+
+function build(){
+  const lines=$('seq').value.split(/\s+/).filter(Boolean);
+  stations=[];
+  for(const l of lines){const p=chain(traceText(l));if(p) stations.push({label:l,...coeffsOf(p)})}
+  specMax=1e-9;
+  stations.forEach(s=>{for(let n=1;n<=20;n++)for(const m of [n,-n]){const i=m+KMAX;specMax=Math.max(specMax,Math.hypot(s.re[i],s.im[i]))}});
+  idx=0;phase='hold';clock=0;history=[];Y=null;
+  if(stations.length){X.re.set(stations[0].re);X.im.set(stations[0].im)}
+  draw();
+}
+// choose the start-point shift phi that brings the target closest to the current curve
+function aligned(target){
+  const K=+$('harm').value,S=512;let best=0,bv=-1e18;
+  for(let s=0;s<S;s++){const phi=2*Math.PI*s/S;let v=0;
+    for(let n=-K;n<=K;n++){const i=n+KMAX,c=Math.cos(n*phi),sn=Math.sin(n*phi);
+      const yr=target.re[i]*c-target.im[i]*sn, yi=target.re[i]*sn+target.im[i]*c;v+=X.re[i]*yr+X.im[i]*yi}
+    if(v>bv){bv=v;best=phi}}
+  const re=new Float64Array(2*KMAX+1),im=new Float64Array(2*KMAX+1);
+  for(let n=-KMAX;n<=KMAX;n++){const i=n+KMAX,c=Math.cos(n*best),s=Math.sin(n*best);
+    re[i]=target.re[i]*c-target.im[i]*s;im[i]=target.re[i]*s+target.im[i]*c}
+  return {re,im,label:target.label};
+}
+let spare=null;
+function gauss(){if(spare!==null){const g=spare;spare=null;return g}
+  let u=0,v=0;while(!u)u=Math.random();v=Math.random();const r=Math.sqrt(-2*Math.log(u));spare=r*Math.sin(2*Math.PI*v);return r*Math.cos(2*Math.PI*v)}
+
+let mode='ou';
+function noiseFor(n){const sig=+$('noise').value;return ($('decay').checked?sig/Math.max(1,Math.abs(n)):sig)*(n===0?0.3:1)}
+function stepOU(dt){
+  if(!Y) Y=aligned(stations[idx]);
+  const T=+$('dur').value, th=+$('theta').value;
+  clock+=dt;
+  if(clock>=T && stations.length>1){clock=0;idx=(idx+1)%stations.length;Y=aligned(stations[idx])}
+  // exact OU transition over dt: decay e^{-θdt}, variance σ²(1-e^{-2θdt})/(2θ)
+  const e=Math.exp(-th*dt), v=Math.sqrt((1-e*e)/(2*th)/2);
+  for(let n=-KMAX;n<=KMAX;n++){
+    const i=n+KMAX, sn=noiseFor(n)*v;
+    X.re[i]=Y.re[i]+(X.re[i]-Y.re[i])*e+sn*gauss();
+    X.im[i]=Y.im[i]+(X.im[i]-Y.im[i])*e+sn*gauss();
+  }
+}
+function step(dt){
+  if(!stations.length) return;
+  if(mode==='ou') return stepOU(dt);
+  if(stations.length<2) return;
+  const T=+$('dur').value, hold=+$('hold').value;
+  clock+=dt;
+  if(phase==='hold'){
+    if(clock>=hold){phase='bridge';clock=0;Y=aligned(stations[(idx+1)%stations.length])}
+    return;
+  }
+  // Brownian bridge in normalised time s in [0,1]: dX = (Y - X) ds/(1-s) + sigma_n dW
+  const sPrev=Math.min((clock-dt)/T,1), s=Math.min(clock/T,1), ds=s-sPrev;
+  if(s>=1){X.re.set(Y.re);X.im.set(Y.im);idx=(idx+1)%stations.length;phase='hold';clock=0;return}
+  const sig=+$('noise').value, sq=Math.sqrt(ds/2), pull=ds/(1-sPrev);
+  for(let n=-KMAX;n<=KMAX;n++){
+    const i=n+KMAX, sn=noiseFor(n);
+    X.re[i]+=(Y.re[i]-X.re[i])*pull+sn*sq*gauss();
+    X.im[i]+=(Y.im[i]-X.im[i])*pull+sn*sq*gauss();
+  }
+}
+
+// ---------- drawing ----------
+let pal={},W=0,Hh=0,dpr=1;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function readPalette(){['--sheet','--ink','--muted','--fg'].forEach(k=>pal[k]=css(k))}
+function size(){dpr=Math.min(devicePixelRatio||1,2);W=plot.clientWidth;Hh=plot.clientHeight;plot.width=W*dpr;plot.height=Hh*dpr;
+  spec.width=spec.clientWidth*dpr;spec.height=spec.clientHeight*dpr}
+const scale=()=>Math.min(W/3.5,Hh/2.05);
+function layerKs(){
+  const K=+$('harm').value,L=+$('layers').value,ks=new Set();
+  for(let j=1;j<=L;j++) ks.add(Math.max(1,Math.round(K*j/L)));
+  return [...ks].sort((a,b)=>a-b);
+}
+function curves(){
+  const ks=layerKs(),K=ks[ks.length-1],NP=Math.max(500,Math.min(2400,K*7));
+  const L=ks.length, xs=ks.map(()=>new Float32Array(NP+1)), ys=ks.map(()=>new Float32Array(NP+1));
+  const re=X.re,im=X.im,c0r=re[KMAX],c0i=im[KMAX];
+  for(let p=0;p<=NP;p++){
+    const t=2*Math.PI*p/NP,br=Math.cos(t),bi=Math.sin(t);
+    let wr=1,wi=0,x=c0r,y=c0i,li=0;
+    for(let k=1;k<=K;k++){
+      const nr=wr*br-wi*bi;wi=wr*bi+wi*br;wr=nr;
+      const a=k+KMAX,b=KMAX-k;
+      x+=re[a]*wr-im[a]*wi + re[b]*wr+im[b]*wi;
+      y+=re[a]*wi+im[a]*wr + im[b]*wr-re[b]*wi;
+      if(k===ks[li]){xs[li][p]=x;ys[li][p]=y;li++}
+    }
+  }
+  return {xs,ys,L,NP};
+}
+// long-exposure history: snapshots of the curve, each weighted by exp(-age / tau)
+let history=[], simTime=0, lastSnap=-1e9;
+function capture(force){
+  const tau=+$('trail').value;
+  if(tau<=0){history=[{t:simTime,...curves()}];return}
+  const every=Math.max(1/60,tau/15);
+  if(force||simTime-lastSnap>=every){history.push({t:simTime,...curves()});lastSnap=simTime}
+  history=history.filter(h=>simTime-h.t<=2.5*tau);
+}
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle=pal['--sheet'];ctx.fillRect(0,0,W,Hh);
+  const sc=scale(),cx=W/2,cy=Hh/2;
+  if(!stations.length) return drawSpec();
+  if(!history.length) capture(true);
+  const tau=+$('trail').value;
+  const ws=history.map(h=>tau>0?Math.exp(-(simTime-h.t)/tau):1);
+  const sum=ws.reduce((a,b)=>a+b,0);
+  ctx.strokeStyle=pal['--ink'];ctx.lineJoin='round';ctx.lineWidth=1;
+  history.forEach((h,hi)=>{
+    const w=ws[hi]/sum;
+    for(let j=0;j<h.L;j++){
+      const base=h.L>1?0.07+0.28*j/(h.L-1):0.6;
+      ctx.globalAlpha=Math.max(0.008,base*Math.min(1,w*2.2));
+      const xs=h.xs[j],ys=h.ys[j];
+      ctx.beginPath();ctx.moveTo(cx+xs[0]*sc,cy-ys[0]*sc);
+      for(let p=1;p<=h.NP;p++) ctx.lineTo(cx+xs[p]*sc,cy-ys[p]*sc);
+      ctx.stroke();
+    }
+  });
+  ctx.globalAlpha=1;
+  drawSpec();
+}
+function drawSpec(){
+  const w=spec.clientWidth,h=spec.clientHeight;sctx.setTransform(dpr,0,0,dpr,0,0);
+  sctx.fillStyle=pal['--sheet'];sctx.fillRect(0,0,w,h);
+  const R=20,bw=(w-16)/(2*R+1);
+  sctx.fillStyle=pal['--ink'];sctx.globalAlpha=.55;
+  for(let n=-R;n<=R;n++){if(!n)continue;const i=n+KMAX,m=Math.hypot(X.re[i],X.im[i]);
+    const bh=Math.min(1,Math.sqrt(m/specMax))*(h-22);sctx.fillRect(8+(n+R)*bw+.5,h-15-bh,Math.max(1,bw-1),bh)}
+  sctx.globalAlpha=1;sctx.fillStyle=pal['--muted'];sctx.font=`10px ${css('--mono')}`;sctx.textAlign='center';
+  [-20,-10,0,10,20].forEach(n=>sctx.fillText(n,8+(n+R+.5)*bw,h-3));
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+
+// ---------- loop ----------
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){step(dt);simTime+=dt;capture(false)}
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI ----------
+function labels(){
+  $('noiseOut').textContent=(+$('noise').value).toFixed(2);
+  $('durOut').textContent=`${$('dur').value} s`;
+  $('holdOut').textContent=`${$('hold').value} s`;
+  $('harmOut').textContent=$('harm').value;
+  $('layersOut').textContent=layerKs().length;
+  $('thetaOut').textContent=(+$('theta').value).toFixed(1);
+  $('trailOut').textContent=+$('trail').value?`${(+$('trail').value).toFixed(1)} s`:'off';
+}
+['noise','dur','hold','harm','layers','trail','theta'].forEach(id=>$(id).addEventListener('input',labels));
+['harm','layers','trail'].forEach(id=>$(id).addEventListener('input',()=>{history=[];capture(true)}));
+Object.keys(PRESETS).forEach(k=>$('p'+k).onclick=()=>{$('seq').value=PRESETS[k].join(' ');build()});
+let t;$('seq').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(build,600)});
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'};
+function setMode(m){
+  mode=m;$('mBridge').setAttribute('aria-pressed',m==='bridge');$('mOU').setAttribute('aria-pressed',m==='ou');
+  $('thetaGroup').hidden=m!=='ou';$('holdGroup').hidden=m==='ou';
+  $('durLabel').textContent=m==='ou'?'Time per glyph':'Bridge duration';
+  clock=0;phase='hold';Y=(m==='ou'&&stations.length)?aligned(stations[idx]):null;
+}
+$('mBridge').onclick=()=>setMode('bridge');$('mOU').onclick=()=>setMode('ou');
+$('skip').onclick=()=>{if(stations.length<2)return;if(mode==='ou'){clock=1e9;return}if(phase==='hold'){clock=1e9}else{clock=+$('dur').value}};
+
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readPalette);
+new MutationObserver(readPalette).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+new ResizeObserver(size).observe(plot);new ResizeObserver(size).observe(spec);
+
+$('seq').value=PRESETS.Greek.join(' ');
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;$('play').textContent='Play'}
+readPalette();size();labels();
+const go=()=>{build();requestAnimationFrame(frame)};
+if(document.fonts&&document.fonts.load){Promise.race([document.fonts.load(`170px "DM Serif Display"`),new Promise(r=>setTimeout(r,2500))]).then(go,go)}else go();
+})();
+</script>
+
+</html>

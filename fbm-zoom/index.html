@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Infinite Zoom 2D fBM</title>
+<meta name="description" content="Infinite zoom into a 2-D fractional Brownian motion field, rendered live in the browser. Drag to pan, scroll to zoom, tune the Hurst index.">
+<link rel="canonical" href="https://rembert.daems.me/fbm-zoom/">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #gl { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  #gl.dragging { cursor: grabbing; }
+
+  #panel {
+    position: fixed; top: 14px; left: 14px;
+    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: #e8e8ef; background: rgba(12,12,18,0.55);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    padding: 12px 14px; width: 236px; user-select: none;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+    transition: opacity .25s, transform .25s;
+  }
+  #panel.hidden { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  #panel h1 { font-size: 12px; margin: 0 0 10px; letter-spacing: .04em; font-weight: 600;
+              display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #panel h1 .sub { font-weight: 400; opacity: .55; font-variant-numeric: tabular-nums;
+                   margin-left: auto; }
+  .hbtn { width: 20px; height: 20px; flex: none; padding: 0; border-radius: 6px;
+          background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+          color: #e8e8ef; cursor: pointer; font: 12px/18px ui-monospace, monospace; }
+  .hbtn:hover { background: rgba(255,255,255,0.16); }
+  #mini { position: fixed; top: 14px; left: 14px; z-index: 5;
+          font: 12px/1 ui-monospace, monospace; padding: 7px 10px; width: auto; height: auto;
+          transition: opacity .25s; }
+  #mini.hidden { opacity: 0; pointer-events: none; }
+
+  /* ---- info overlay ---- */
+  #info { position: fixed; inset: 0; z-index: 10; overflow-y: auto;
+          background: rgba(5,6,10,0.55); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+          padding: 42px 16px; transition: opacity .2s; }
+  #info.hidden { opacity: 0; pointer-events: none; }
+  #infoCard { max-width: 620px; margin: 0 auto; position: relative;
+              background: rgba(13,14,21,0.92); border: 1px solid rgba(255,255,255,0.14);
+              border-radius: 14px; padding: 28px 32px 24px;
+              font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              color: #dcdce4; box-shadow: 0 12px 50px rgba(0,0,0,0.6); }
+  #infoCard h2 { font-size: 17px; margin: 0 0 14px; color: #fff; letter-spacing: .01em; }
+  #infoCard h3 { font-size: 13px; margin: 20px 0 6px; color: #fff; letter-spacing: .03em;
+                 text-transform: uppercase; opacity: .85; }
+  #infoCard p { margin: 8px 0; }
+  #infoCard a { color: #a99cff; }
+  #infoCard .eq { font: 15px/1.7 Georgia, "Times New Roman", serif; font-style: normal;
+                  text-align: center; margin: 12px 0; color: #f2f2f8; overflow-x: auto;
+                  white-space: nowrap; }
+  #infoCard .eq i { font-family: inherit; }
+  #infoCard sup, #infoCard sub { line-height: 0; }
+  #infoClose { position: absolute; top: 12px; right: 12px; }
+  #infoCard .foot { margin-top: 18px; font-size: 12px; opacity: .55; }
+  .row { margin: 9px 0; }
+  .row label { display: flex; justify-content: space-between; margin-bottom: 3px; opacity: .85; }
+  .row .val { opacity: .65; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #8a7bff; height: 16px; }
+  .pals { display: flex; gap: 4px; }
+  .pals button { flex: 1 1 0; height: 20px; padding: 0 2px; border-radius: 6px;
+                 background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+                 color: #e8e8ef; cursor: pointer; font: 11px/18px ui-monospace, monospace; }
+  .pals button:hover { background: rgba(255,255,255,0.16); }
+  .pals button.on { background: rgba(138,123,255,0.32); border-color: rgba(138,123,255,0.8); }
+  #legendWrap { position: relative; }
+  #legend { width: 100%; height: 14px; display: block; border-radius: 5px;
+            border: 1px solid rgba(255,255,255,0.14); }
+  #legendWrap::after { content: ''; position: absolute; top: -1px; bottom: -1px; left: 50%;
+            width: 1px; margin-left: -0.5px; background: #fff;
+            box-shadow: 0 0 0 1px rgba(0,0,0,0.55); pointer-events: none; }
+  .ticks { display: flex; justify-content: space-between; margin-top: 3px;
+           font-size: 10px; opacity: .5; font-variant-numeric: tabular-nums; }
+  .ticks #tkM { opacity: .95; font-weight: 600; }
+  #hint { position: fixed; bottom: 12px; left: 14px; font: 11px ui-monospace, monospace;
+          color: rgba(255,255,255,0.4); }
+
+  /* ?embed=1 — the X player card: no panel, it zooms on its own until touched */
+  #full { display: none; }
+  body.embed #panel, body.embed #mini, body.embed #hint { display: none; }
+  body.embed #full { display: block; position: fixed; bottom: 8px; right: 10px;
+                     font: 11px ui-monospace, monospace; color: rgba(255,255,255,0.55);
+                     text-decoration: none; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+  body.embed #full:hover { color: #fff; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="panel">
+  <h1>2D fBM <span class="sub" id="depth">1&times;</span>
+    <button class="hbtn" id="infoBtn" title="what am I looking at?">i</button>
+    <button class="hbtn" id="minBtn" title="minimize panel (h)">&minus;</button>
+  </h1>
+
+  <div class="row">
+    <label>Hurst <b>H</b> <span class="val" id="hVal">0.30</span></label>
+    <input id="H" type="range" min="0.05" max="0.95" step="0.01" value="0.3">
+  </div>
+
+  <div class="row">
+    <label>palette</label>
+    <div class="pals" id="pals"></div>
+  </div>
+
+  <div class="row">
+    <div id="legendWrap"><canvas id="legend" width="256" height="14"></canvas></div>
+    <div class="ticks"><span id="tkL">&minus;3&sigma;</span><span id="tkM">+0.00</span><span id="tkR">+3&sigma;</span></div>
+  </div>
+
+</div>
+
+<button id="mini" class="hbtn hidden" title="show panel (h)">2D fBM &middot; panel</button>
+
+<div id="info" class="hidden">
+  <div id="infoCard">
+    <button class="hbtn" id="infoClose" title="close (Esc)">&times;</button>
+    <h2>Zooming into fractional Brownian motion</h2>
+
+    <h3>What is fBM?</h3>
+    <p>Fractional Brownian motion is a zero-mean Gaussian process
+      <span class="eq" style="display:inline"><i>B<sub>H</sub></i>(<i>t</i>)</span>,
+      indexed by the Hurst parameter <i>H</i> &isin; (0, 1), fully specified by its covariance kernel</p>
+    <div class="eq">
+      Cov[<i>B<sub>H</sub></i>(<i>t</i><sub>1</sub>), <i>B<sub>H</sub></i>(<i>t</i><sub>2</sub>)] =
+      &frac12;<i>V<sub>H</sub></i>&thinsp;(&thinsp;|<i>t</i><sub>1</sub>|<sup>2<i>H</i></sup> +
+      |<i>t</i><sub>2</sub>|<sup>2<i>H</i></sup> &minus;
+      |<i>t</i><sub>1</sub> &minus; <i>t</i><sub>2</sub>|<sup>2<i>H</i></sup>&thinsp;).
+    </div>
+    <p>For <i>H</i> = &frac12; it reduces to ordinary Brownian motion, with independent increments.
+      For <i>H</i> &gt; &frac12; increments are positively correlated (persistent, smooth);
+      for <i>H</i> &lt; &frac12; they are negatively correlated (anti-persistent, rough).
+      Equivalently, fBM is a power-law-weighted moving average of white noise &mdash; the
+      Mandelbrot&ndash;Van&nbsp;Ness integral representation</p>
+    <div class="eq">
+      <i>B<sub>H</sub></i>(<i>t</i>) = &Gamma;(<i>H</i> + &frac12;)<sup>&minus;1</sup>
+      (&thinsp;&int;<sub>&minus;&infin;</sub><sup><i>t</i></sup> (<i>t</i> &minus; <i>s</i>)<sup><i>H</i>&minus;&frac12;</sup> d<i>W</i>(<i>s</i>)
+      &minus; &int;<sub>&minus;&infin;</sub><sup>0</sup> (&minus;<i>s</i>)<sup><i>H</i>&minus;&frac12;</sup> d<i>W</i>(<i>s</i>)&thinsp;),
+    </div>
+    <p>which makes the memory explicit: the value now is an integral over the entire past of the
+      noise, so fBM is non-Markovian. The two properties this demo is really about follow from
+      the kernel: <b>self-similarity</b> and <b>stationary increments</b>,</p>
+    <div class="eq">
+      <i>B<sub>H</sub></i>(<i>at</i>) <span style="font-size:11px; vertical-align:.35em">d</span>=
+      <i>a</i><sup><i>H</i></sup>&thinsp;<i>B<sub>H</sub></i>(<i>t</i>)&emsp;and&emsp;
+      <i>B<sub>H</sub></i>(<i>t</i> + &Delta;) &minus; <i>B<sub>H</sub></i>(<i>t</i>)
+      <span style="font-size:11px; vertical-align:.35em">d</span>= <i>B<sub>H</sub></i>(&Delta;).
+    </div>
+    <p>Zoom into any point and rescale amplitudes by span<sup><i>H</i></sup>: in distribution,
+      nothing changes. There is no characteristic scale &mdash; that is what you are exploring here.
+      (Definitions and much more in my
+      <a href="../assets/phd-thesis.pdf">PhD thesis</a>, Sec.&nbsp;3.2.1, and
+      <a href="https://doi.org/10.1137/1010093">Mandelbrot &amp; Van&nbsp;Ness, 1968</a>.)</p>
+
+    <h3>The 2D field</h3>
+    <p>This demo renders the isotropic 2D generalisation (a L&eacute;vy fractional Brownian
+      field): a Gaussian random field <i>B</i>(<i>x</i>), <i>x</i> &isin; &#8477;&sup2;, with the
+      same kernel with |&middot;| read as Euclidean distance, hence the structure function</p>
+    <div class="eq">
+      E[&thinsp;(<i>B</i>(<i>x</i>) &minus; <i>B</i>(<i>y</i>))&sup2;&thinsp;] &prop;
+      |<i>x</i> &minus; <i>y</i>|<sup>2<i>H</i></sup>.
+    </div>
+
+    <h3>How it is synthesized</h3>
+    <p>The field is a sum of hashed gradient-noise octaves with the fBM power law,</p>
+    <div class="eq">
+      <i>B</i>(<i>x</i>) = &Sigma;<sub><i>j</i></sub>&thinsp;2<sup>&minus;<i>Hj</i></sup>
+      <i>n<sub>j</sub></i>(<i>R<sub>j</sub></i>&thinsp;2<sup><i>j</i></sup><i>x</i>),
+      &emsp;<i>j</i> &isin; &#8484;,
+    </div>
+    <p>which reproduces the <i>r</i><sup>2<i>H</i></sup> structure function across the represented
+      band (each octave gets a golden-angle rotation <i>R<sub>j</sub></i> to stay isotropic). The
+      randomness is <em>computed</em> from lattice coordinates by a hash, so the infinite plane
+      needs no storage, and the view centre is kept in arbitrary-precision fixed point &mdash;
+      zoom and pan are unbounded, in both directions.</p>
+    <p><b>The field is never rescaled.</b> Only ~14 octaves are visible between screen and pixel
+      scale and are evaluated per pixel; every octave coarser than the view is, over the viewport,
+      just its local slope &mdash; accumulated exactly into one gradient &mdash; and octaves finer
+      than a pixel fade in as you zoom (anti-aliasing). So the value at a world point never
+      drifts: zooming only reveals finer refinements, and zooming back out returns exactly the
+      previous picture.</p>
+
+    <h3>The color ribbon</h3>
+    <p>At deep zoom the local fluctuations shrink &prop; span<sup><i>H</i></sup> while the offset
+      accumulated by your journey stays. So the value is laid onto an endless looping ribbon of
+      palettes whose band spacing rescales &prop; span<sup><i>H</i></sup> (~2&ndash;3 bands visible
+      at any depth) and which re-anchors at the cursor on every gesture: the point under your
+      cursor keeps its exact color while you zoom. Panning lets the local mean random-walk
+      (&sim;&sigma;&thinsp;<i>D</i><sup><i>H</i></sup> over <i>D</i> screens), sliding you along
+      the ribbon into new palettes &mdash; the legend&rsquo;s band odometer tells you where you
+      are, in local &sigma; units.</p>
+    <p>The flat palettes (sky, water, atlas, dusk) are plain colour stops on that same loop,
+      linearly interpolated: a colour repeated at two stops is a plateau, so the field reads as
+      calm regions bounded by level sets &mdash; and level sets of fBM are fractal coastlines.</p>
+
+    <p class="foot">scroll = zoom at cursor &middot; drag = pan &middot; <b>H</b> = roughness
+      &middot; <b>p</b> = palette &middot; press <b>i</b> or Esc to close</p>
+  </div>
+</div>
+
+<a id="full" href="/fbm-zoom/" target="_blank" rel="noopener">2D fBM &middot; open &#8599;</a>
+<div id="hint">scroll / pinch = zoom &middot; drag = pan &middot; p = palette &middot; h = hide panel &middot; i = info</div>
+
+<script>
+/* ============================================================================
+   2D fractional Brownian motion by multiscale (octave) synthesis — ONE fixed
+   field, explored by unbounded zoom & pan.
+
+   f(x) = Σ_j  a_j · noise( R_j (2^j x) ),   a_j = 2^{-H j},   j ∈ (-∞, ∞)
+
+   Each octave j is a hashed gradient-noise field at frequency 2^j with its own
+   rotation R_j (golden angle · j). Octave amplitudes form the fBM power law, so
+   the structure function E[(f(x)-f(y))²] ≈ |x-y|^{2H} at every scale.
+
+   THE FIELD IS NEVER RESCALED. At zoom level L the renderer splits f into:
+     · per-pixel octave SLOTS  j = ⌊L⌋-CO … ⌊L⌋-CO+OCT-1 (screen-scale → sub-pixel),
+       each evaluated as a_j·(n_j(x) - n_j(centre)) — centre-relative, so all
+       shader arithmetic stays O(σ_visible) in float32 at any depth;
+     · every COARSER octave, which over the viewport is affine to within
+       2^{(2-H)(j-L)}: its constant is absorbed into the color-phase gauge φ and
+       its slope accumulated exactly on the CPU into one gradient vector u_grad
+       (terms fall off as 2^{(1-H)(j-L)} — only the nearest ~24/(1-H) matter);
+     · octaves finer than a pixel, faded in as you zoom (anti-alias low-pass).
+   The value at a world point therefore never drifts with zoom — it only gains
+   ever-smaller refinements (∝ 2^{-H·k} for detail k octaves below the pixel).
+
+   COLOR: the value maps onto an endless looping ribbon of palettes ("Journey").
+   Band spacing ∝ σ_visible ∝ span^H, so ~2-3 bands are visible at any depth, and
+   the mapping is re-anchored at the cursor on every gesture (gauge φ), so the
+   point under the cursor keeps its exact color while zooming. Panning random-
+   walks the local mean by ~σ per screen — you drift along the ribbon into new
+   color regions. The unwrapped ribbon position ("band") is a stable, physical
+   readout of B(cursor) in local σ units.
+
+   Deep-zoom precision: the view centre is kept in ARBITRARY precision (BigInt
+   fixed-point, scaled 2^F with F grown as you zoom), and the golden rotation is
+   carried to matching precision via de Moivre. Each octave's offset 2^j·center is
+   split into a uint32 cell index + a small fraction; the shader hashes the integer
+   cell so its float inputs stay O(1). There is no zoom-depth limit.
+   ========================================================================== */
+
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) { document.body.innerHTML = '<p style="color:#fff;font:14px monospace;padding:20px">WebGL2 not available in this browser.</p>'; throw new Error('no webgl2'); }
+
+const MAXO    = 16;             // shader's max octave slots
+const MAXS    = 32;             // shader's max palette stops
+const OCT     = 14;             // octaves rendered (slots m = 0 .. OCT-1)
+const CO      = 3;              // slots coarser than the view (curvature guard)
+const KBAND   = 10;             // color band spacing = KBAND·σ_visible / density
+const GOLDEN  = 2.39996323;     // per-octave rotation step (golden angle, rad)
+const TWO32   = 4294967296;     // 2^32
+
+/* ---------- fragment shader ---------- */
+const VERT = `#version 300 es
+in vec2 a_pos;
+void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+
+const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 outColor;
+
+uniform vec2  u_res;
+uniform int   u_count;
+uniform float u_invL;       // 1 / (color band spacing), in raw field units
+uniform float u_phase;      // ribbon phase of the view centre (color gauge)
+uniform vec2  u_grad;       // screen-space slope of all octaves coarser than the slots
+uniform int   u_palette;
+uniform uint  u_seed;       // realization seed (New sample)
+
+uniform int   u_stopN;             // stop palettes (u_palette == 8): (t, color) on the unit loop
+uniform float u_stopT[${MAXS}];    // ascending t in [0,1); the loop closes last → first
+uniform vec3  u_stopC[${MAXS}];
+
+uniform uint  u_cellX[${MAXO}];   // integer cell base of R_j(2^j·center), mod 2^32
+uniform uint  u_cellY[${MAXO}];
+uniform vec2  u_frac[${MAXO}];     // fractional part of R_j(2^j·center)
+uniform vec2  u_rot[${MAXO}];      // (cos θ_j, sin θ_j)
+uniform float u_scale[${MAXO}];    // screen-space frequency of octave m: 2^{j-L}
+uniform float u_amp[${MAXO}];      // octave amplitude a_m · window_m
+uniform float u_nc[${MAXO}];       // octave value at the view centre (subtracted)
+
+uint hash2(uint x, uint y){
+  uint h = x * 2246822519u;
+  h ^= y * 3266489917u;
+  h ^= u_seed * 668265263u;
+  h ^= h >> 15; h *= 2246822519u;
+  h ^= h >> 13; h *= 3266489917u;
+  h ^= h >> 16;
+  return h;
+}
+// gradient at integer lattice point (ix,iy), dotted with offset d
+float gdot(uint ix, uint iy, vec2 d){
+  float a = float(hash2(ix, iy)) * (6.28318530718 / 4294967296.0);
+  return cos(a) * d.x + sin(a) * d.y;
+}
+// gradient noise sampled at local coord P, lattice anchored at uint base (bx,by)
+float gnoise(uint bx, uint by, vec2 P){
+  vec2 Pi = floor(P);
+  vec2 Pf = P - Pi;
+  uint ix = bx + uint(int(Pi.x));
+  uint iy = by + uint(int(Pi.y));
+  float n00 = gdot(ix,      iy,      Pf - vec2(0.0, 0.0));
+  float n10 = gdot(ix + 1u, iy,      Pf - vec2(1.0, 0.0));
+  float n01 = gdot(ix,      iy + 1u, Pf - vec2(0.0, 1.0));
+  float n11 = gdot(ix + 1u, iy + 1u, Pf - vec2(1.0, 1.0));
+  vec2 u = Pf * Pf * Pf * (Pf * (Pf * 6.0 - 15.0) + 10.0);   // quintic fade
+  return mix(mix(n00, n10, u.x), mix(n01, n11, u.x), u.y);
+}
+
+vec3 pal(float t, vec3 a, vec3 b, vec3 c, vec3 d){ return a + b * cos(6.28318530718 * (c*t + d)); }
+vec3 grad5(float t, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e){
+  float s = fract(t) * 5.0;                 // closed loop a→b→c→d→e→a (seamless wrap)
+  vec3 col = a;
+  col = mix(col, b, smoothstep(0.0, 1.0, s));
+  col = mix(col, c, smoothstep(1.0, 2.0, s));
+  col = mix(col, d, smoothstep(2.0, 3.0, s));
+  col = mix(col, e, smoothstep(3.0, 4.0, s));
+  col = mix(col, a, smoothstep(4.0, 5.0, s));
+  return col;
+}
+vec3 seg6(int k, float t){
+  if(k == 0)      return grad5(t, vec3(0.267,0.005,0.329), vec3(0.231,0.318,0.545),
+                                  vec3(0.128,0.567,0.551), vec3(0.369,0.789,0.383), vec3(0.993,0.906,0.144));
+  else if(k == 1) return grad5(t, vec3(0.001,0.000,0.014), vec3(0.231,0.059,0.439),
+                                  vec3(0.620,0.180,0.451), vec3(0.969,0.412,0.271), vec3(0.987,0.991,0.749));
+  else if(k == 2) return pal(t, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.0, 0.10, 0.20));
+  else if(k == 3) return pal(t, vec3(0.5,0.25,0.12), vec3(0.5,0.36,0.20), vec3(1.0,1.0,0.65), vec3(0.0,0.08,0.18));
+  else if(k == 4) return pal(t, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.0, 0.333, 0.667));
+  return pal(t, vec3(0.15,0.40,0.52), vec3(0.20,0.36,0.46), vec3(1.0), vec3(0.62,0.55,0.45));
+}
+// piecewise-linear loop through the stops; a repeated color makes a plateau
+vec3 stops(float t){
+  float s = fract(t - u_stopT[0]) + u_stopT[0];          // into [t0, t0+1)
+  int i = 0;
+  for(int k = 1; k < ${MAXS}; k++){ if(k < u_stopN && s >= u_stopT[k]) i = k; else break; }
+  bool  last = i + 1 >= u_stopN;
+  int   j  = last ? 0 : i + 1;
+  float t1 = last ? u_stopT[0] + 1.0 : u_stopT[j];
+  return mix(u_stopC[i], u_stopC[j], (s - u_stopT[i]) / (t1 - u_stopT[i]));
+}
+vec3 colorize(float t){
+  if(u_palette == 8) return stops(t);
+  if(u_palette == 6) return vec3(fract(t));
+  if(u_palette <  6) return seg6(u_palette, t);
+  // Journey: the 6 palettes end-to-end as one looping ribbon, with a short
+  // crossfade to the next palette's start color at each seam
+  float q = fract(t) * 6.0;
+  int   k = int(q);
+  float u = q - float(k);
+  return mix(seg6(k, u), seg6((k + 1) % 6, 0.0), smoothstep(0.82, 1.0, u));
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+
+  // deviation from the view-centre value: coarse-octave slope + centred slots.
+  // Every term is O(σ_visible) — no large numbers, float32-safe at any depth.
+  float v = dot(u_grad, uv);
+  for(int m = 0; m < ${MAXO}; m++){
+    if(m >= u_count) break;
+    vec2 r = u_rot[m];
+    vec2 ruv = vec2(r.x * uv.x - r.y * uv.y, r.y * uv.x + r.x * uv.y);  // rotate by θ_j
+    vec2 P = u_frac[m] + u_scale[m] * ruv;
+    v += u_amp[m] * (gnoise(u_cellX[m], u_cellY[m], P) - u_nc[m]);
+  }
+
+  // ribbon position = centre phase (gauge) + deviation / band spacing
+  float t = u_phase + v * u_invL;
+
+  outColor = vec4(colorize(t), 1.0);
+}
+`;
+
+/* ---------- gl boilerplate ---------- */
+function compile(type, src){
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const vbuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, vbuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const aloc = gl.getAttribLocation(prog, 'a_pos');
+gl.enableVertexAttribArray(aloc);
+gl.vertexAttribPointer(aloc, 2, gl.FLOAT, false, 0, 0);
+
+const U = {
+  res:      gl.getUniformLocation(prog, 'u_res'),
+  count:    gl.getUniformLocation(prog, 'u_count'),
+  invL:     gl.getUniformLocation(prog, 'u_invL'),
+  phase:    gl.getUniformLocation(prog, 'u_phase'),
+  grad:     gl.getUniformLocation(prog, 'u_grad'),
+  palette:  gl.getUniformLocation(prog, 'u_palette'),
+  seed:     gl.getUniformLocation(prog, 'u_seed'),
+  cellX:    gl.getUniformLocation(prog, 'u_cellX'),
+  cellY:    gl.getUniformLocation(prog, 'u_cellY'),
+  frac:     gl.getUniformLocation(prog, 'u_frac'),
+  rot:      gl.getUniformLocation(prog, 'u_rot'),
+  scale:    gl.getUniformLocation(prog, 'u_scale'),
+  amp:      gl.getUniformLocation(prog, 'u_amp'),
+  nc:       gl.getUniformLocation(prog, 'u_nc'),
+  stopN:    gl.getUniformLocation(prog, 'u_stopN'),
+  stopT:    gl.getUniformLocation(prog, 'u_stopT'),
+  stopC:    gl.getUniformLocation(prog, 'u_stopC'),
+};
+
+/* ---------- state ---------- */
+const state = { H: 0.3, contrast: 1.0, palette: 7, paletteName: 'journey' };
+
+/* Palettes. `journey` is the procedural ribbon in the shader (seg6/colorize). The
+   others are (t, color) stops on the unit loop, linearly interpolated, closing
+   last → first; one loop = KBAND·σ of field value, so a plateau 0.1 wide is 1σ.
+   A repeated color makes a plateau, a narrow spike makes a contour line. */
+const PALETTES = {
+  journey: null,
+  sky:   [[0.00,'#2e7fd6'],[0.30,'#4f9be3'],[0.40,'#bcdbf5'],[0.45,'#fafcfe'],[0.64,'#fafcfe'],
+          [0.72,'#cbd4e0'],[0.78,'#cbd4e0'],[0.86,'#2e7fd6']],
+  water: [[0.00,'#0a2647'],[0.12,'#0a2647'],[0.18,'#144e86'],[0.30,'#144e86'],[0.35,'#1f8fa8'],
+          [0.42,'#1f8fa8'],[0.455,'#62d3d4'],[0.485,'#62d3d4'],[0.50,'#eefafa'],[0.515,'#62d3d4'],
+          [0.545,'#62d3d4'],[0.58,'#1f8fa8'],[0.65,'#1f8fa8'],[0.70,'#144e86'],[0.82,'#144e86'],
+          [0.88,'#0a2647']],
+  atlas: [[0.00,'#1b4f8a'],[0.16,'#1b4f8a'],[0.20,'#4a90c8'],[0.235,'#4a90c8'],[0.24,'#e8dcb5'],
+          [0.26,'#e8dcb5'],[0.265,'#7fae5c'],[0.34,'#7fae5c'],[0.36,'#4f8a42'],[0.41,'#4f8a42'],
+          [0.43,'#8a7a5c'],[0.47,'#8a7a5c'],[0.48,'#f4f4f2'],[0.52,'#f4f4f2'],[0.53,'#8a7a5c'],
+          [0.57,'#8a7a5c'],[0.59,'#4f8a42'],[0.64,'#4f8a42'],[0.66,'#7fae5c'],[0.735,'#7fae5c'],
+          [0.74,'#e8dcb5'],[0.76,'#e8dcb5'],[0.765,'#4a90c8'],[0.80,'#4a90c8'],[0.84,'#1b4f8a']],
+  dusk:  [[0.00,'#1c1f4d'],[0.14,'#1c1f4d'],[0.22,'#5b3a7a'],[0.30,'#5b3a7a'],[0.37,'#b8607a'],
+          [0.43,'#b8607a'],[0.47,'#efa26b'],[0.485,'#efa26b'],[0.495,'#f7d98a'],[0.505,'#f7d98a'],
+          [0.515,'#efa26b'],[0.53,'#efa26b'],[0.57,'#b8607a'],[0.63,'#b8607a'],[0.70,'#5b3a7a'],
+          [0.78,'#5b3a7a'],[0.86,'#1c1f4d']],
+};
+const uStopT = new Float32Array(MAXS);
+const uStopC = new Float32Array(MAXS * 3);
+let stopsN = 0;
+// The view centre is stored in ARBITRARY (growable) precision: BigInt fixed-point
+// coordinates Cx,Cy scaled by 2^F, with F grown automatically as you zoom so the
+// fraction the shader needs is always exact. view.L is the zoom level (= -log2 span);
+// span is never stored as a tiny float (it would underflow). The result: zoom and pan
+// are UNBOUNDED — there is no precision wall. See buildOctaves().
+const INIT_F = 192;                               // initial fraction bits (grows on deep zoom)
+const view = { Cx: 0n, Cy: 0n, L: 0, F: INIT_F }; // Cx,Cy fixed-point @ 2^F ; L = zoom level
+let seed = (Math.random() * 4294967296) >>> 0;   // random realization each load
+let pending = false;
+
+const $ = id => document.getElementById(id);
+const depthEl = $('depth');
+
+// reusable typed buffers for the per-octave uniforms
+const uCellX = new Uint32Array(MAXO);
+const uCellY = new Uint32Array(MAXO);
+const uFrac  = new Float32Array(MAXO * 2);
+const uRot   = new Float32Array(MAXO * 2);
+const uScale = new Float32Array(MAXO);
+const uAmp   = new Float32Array(MAXO);
+const uNC    = new Float32Array(MAXO);   // per-octave value at the view centre
+const uGradJS = new Float64Array(2);     // accumulated coarse-octave slope (screen space)
+
+/* color gauge: phaseUn is the UNWRAPPED ribbon position of the view centre.
+   It is updated on every gesture so that the world point under the cursor keeps
+   its exact ribbon position (→ color). fract(phaseUn) goes to the shader. */
+let phaseUn = 2.5 / 6;                   // start mid-Twilight
+let lastInvL = 1;                        // 1/band-spacing from the last buildOctaves
+let lastSigma = 1;                       // σ_visible from the last buildOctaves
+
+function smoothstep01(t){ t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3 - 2 * t); }
+function cellMod(v){ const f = Math.floor(v); return ((f % TWO32) + TWO32) % TWO32; }
+
+/* ---------- arbitrary-precision centre (BigInt fixed-point @ 2^F) ----------
+   Reals are BigInt integers scaled by 2^F. The golden rotation is carried to the
+   same precision via de Moivre: (cosG + i sinG)^j = cos jG + i sin jG (no pi, no
+   argument reduction). Growing F a little as you zoom keeps the shader's fraction
+   exact at every depth, so there is no zoom-depth limit. */
+const G_NUM = 239996323n, G_DEN = 100000000n;     // golden angle = 2.39996323 (matches GOLDEN)
+const bhalf = Fb => 1n << (Fb - 1n);
+function bmul(a, b, Fb){ const p = a * b; return p >= 0n ? (p + bhalf(Fb)) >> Fb : -(((-p) + bhalf(Fb)) >> Fb); } // a*b @2^F, round
+function cossinG(Fb){                              // cos G, sin G @ 2^F via Taylor (G<pi: converges directly)
+  const ONE = 1n << Fb, X = (G_NUM << Fb) / G_DEN, nX2 = -bmul(X, X, Fb);
+  let t = ONE, c = ONE; for(let k = 1n;; k++){ t = bmul(t, nX2, Fb) / ((2n*k-1n)*(2n*k)); if(t === 0n) break; c += t; }
+  t = X;     let s = X; for(let k = 1n;; k++){ t = bmul(t, nX2, Fb) / ((2n*k)*(2n*k+1n)); if(t === 0n) break; s += t; }
+  return [c, s];
+}
+function ccmul(a, b, Fb){ return [ bmul(a[0],b[0],Fb) - bmul(a[1],b[1],Fb), bmul(a[0],b[1],Fb) + bmul(a[1],b[0],Fb) ]; }
+function cpow(base, n, Fb){ let r = [1n << Fb, 0n]; for(let e = BigInt(n); e > 0n; e >>= 1n){ if(e & 1n) r = ccmul(r, base, Fb); base = ccmul(base, base, Fb); } return r; }
+function bigScale(x, shift){ if(x === 0) return 0n; const M = BigInt(Math.round(x * 4503599627370496)); // round(x·2^52)
+  return shift >= 52 ? M << BigInt(shift - 52) : M >> BigInt(52 - shift); }
+function toDbl(v, Fb){ const neg = v < 0n, a = neg ? -v : v; const d = Number(a >> (Fb - 53n)) / 9007199254740992; return neg ? -d : d; } // v/2^F
+let _cosG = null, _sinG = null, _cachedF = -1;
+
+// fill the per-octave uniform arrays + coarse-slope u_grad for the current view;
+// grows precision as needed; returns u_invL (1 / color band spacing)
+function buildOctaves(view, H){
+  const Lf = Math.floor(view.L);
+  const frac = view.L - Lf;
+  const Jlo = Lf - CO;                              // coarsest per-pixel octave
+
+  // grow fixed-point precision so the finest octave's fraction stays exact
+  const need = Lf + OCT + 160;
+  if(view.F < need){ const sh = BigInt(need + 64 - view.F); view.Cx <<= sh; view.Cy <<= sh; view.F = need + 64; }
+  const Fb = BigInt(view.F);
+  if(_cachedF !== view.F){ [_cosG, _sinG] = cossinG(Fb); _cachedF = view.F; }
+
+  const S = 2n * Fb, MOD32 = 1n << 32n, SCALE = 1n << S;
+  // integer cell + 30-bit fraction of R_j(2^j·centre), exact for any octave j
+  const cellFrac = (j, rot) => {
+    const jB = BigInt(j < 0 ? -j : j);
+    const Xx = j >= 0 ? view.Cx << jB : view.Cx >> jB;   // 2^j · centre (scaled 2^F)
+    const Xy = j >= 0 ? view.Cy << jB : view.Cy >> jB;
+    const Px = rot[0]*Xx - rot[1]*Xy;                    // R_j(2^j·centre), scaled 2^(2F)
+    const Py = rot[1]*Xx + rot[0]*Xy;
+    return [ Number((((Px >> S) % MOD32) + MOD32) % MOD32),
+             Number((((Py >> S) % MOD32) + MOD32) % MOD32),
+             Number((((Px % SCALE) + SCALE) % SCALE) >> (S - 30n)) / 1073741824,
+             Number((((Py % SCALE) + SCALE) % SCALE) >> (S - 30n)) / 1073741824 ];
+  };
+  const base = [_cosG, _sinG];
+  const rot0 = Jlo >= 0 ? cpow(base, Jlo, Fb) : (r => [r[0], -r[1]])(cpow(base, -Jlo, Fb));
+
+  /* per-pixel octave slots j = Jlo … Jlo+OCT-1, amplitudes in units where the
+     screen-scale octave (j = L) has amplitude 1 */
+  let rot = rot0, varSum = 0, wc0 = 1, amp0raw = 1;
+  for(let m = 0; m < OCT; m++){
+    const j = Jlo + m;
+    const [cx, cy, fx, fy] = cellFrac(j, rot);
+    uCellX[m] = cx; uCellY[m] = cy; uFrac[m*2] = fx; uFrac[m*2+1] = fy;
+    uRot[m*2] = toDbl(rot[0], Fb);  uRot[m*2+1] = toDbl(rot[1], Fb);
+    uScale[m] = Math.pow(2, m - CO - frac);         // = 2^{j-L}
+
+    const u  = m - frac;                            // continuous octave coordinate
+    const wf = smoothstep01(OCT - 1 - u);           // fine end: fade in at pixel scale (AA)
+    const wc = smoothstep01(u + 1);                 // coarse end: hand off to the slope term
+    const araw = Math.pow(2, -H * (m - CO - frac)); // = 2^{-H(j-L)}
+    uAmp[m] = araw * wf * wc;
+    uNC[m]  = gnoiseJS(cx, cy, fx, fy);             // octave value at the view centre
+    varSum += uAmp[m] * uAmp[m];
+    if(m === 0){ wc0 = wc; amp0raw = araw; }
+    if(m < OCT - 1) rot = ccmul(rot, base, Fb);     // advance to next octave's rotation
+  }
+  for(let m = OCT; m < MAXO; m++){ uAmp[m] = 0; uNC[m] = 0; uScale[m] = 0; uRot[m*2] = 1; uRot[m*2+1] = 0; }
+
+  /* every octave coarser than the slots enters as its exact slope at the centre:
+     u_grad = Σ_{j<Jlo} 2^{-H(j-L)} · ∇_screen n_j(centre)  (+ slot 0's fading share).
+     Terms fall off as 2^{(1-H)(j-L)}; the loop stops when they drop below float32.
+     Their constant parts never appear — they are absorbed by the gauge phase. */
+  let Gx = 0, Gy = 0;
+  const addGrad = (cx, cy, fx, fy, rc, rs, w) => {
+    const g = gnoiseGradJS(cx, cy, fx, fy);
+    Gx += w * ( rc * g[0] + rs * g[1]);             // ∇_uv = scale · Rᵀ ∇_P (scale folded into w)
+    Gy += w * (-rs * g[0] + rc * g[1]);
+  };
+  if(wc0 < 1) addGrad(uCellX[0], uCellY[0], uFrac[0], uFrac[1], uRot[0], uRot[1],
+                      (1 - wc0) * amp0raw * uScale[0]);
+  const baseC = [base[0], -base[1]];                // rotation by −G (step to coarser octave)
+  let rotD = ccmul(rot0, baseC, Fb);
+  const kmax = Math.min(520, Math.ceil(24 / (1 - H)) + 8);
+  for(let k = 1; k <= kmax; k++){
+    const j = Jlo - k;
+    const pw = Math.pow(2, (1 - H) * (j - Lf - frac));   // = a_j · 2^{j-L}
+    if(pw < 1e-7) break;
+    const [cx, cy, fx, fy] = cellFrac(j, rotD);
+    addGrad(cx, cy, fx, fy, toDbl(rotD[0], Fb), toDbl(rotD[1], Fb), pw);
+    rotD = ccmul(rotD, baseC, Fb);
+  }
+  uGradJS[0] = Gx; uGradJS[1] = Gy;
+
+  // visible scale: octave-sum std (noise variance ≈ 0.097) + the slope's spread
+  lastSigma = Math.sqrt(varSum * 0.097 + (Gx*Gx + Gy*Gy) * 0.1);
+  return state.contrast / (KBAND * lastSigma);      // u_invL
+}
+
+/* ---------- palette legend (ribbon window @ cursor) ----------
+   CPU mirror of the shader's FULL display pipeline: the axis is the field value
+   around the cursor in local σ units, each column maps value → ribbon position t
+   → colorize(t), exactly as main() does. The bar is a sliding window into the
+   endless looping ribbon: panning/zooming drifts it. Formulas below MUST match
+   main()/pal()/grad5()/seg6()/colorize() in FRAG. */
+const mix3 = (a, b, t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+const smoothstepJS = (e0, e1, x) => { let t = (x-e0)/(e1-e0); t = t<0?0:t>1?1:t; return t*t*(3-2*t); };
+const fracJS = x => x - Math.floor(x);
+function palJS(t, a, b, c, d){ const T = 6.28318530718;
+  return [a[0]+b[0]*Math.cos(T*(c[0]*t+d[0])), a[1]+b[1]*Math.cos(T*(c[1]*t+d[1])), a[2]+b[2]*Math.cos(T*(c[2]*t+d[2]))]; }
+function grad5JS(t, a, b, c, d, e){
+  const s = fracJS(t) * 5;                  // closed loop a→b→c→d→e→a (seamless wrap)
+  let col = a;
+  col = mix3(col, b, smoothstepJS(0, 1, s));
+  col = mix3(col, c, smoothstepJS(1, 2, s));
+  col = mix3(col, d, smoothstepJS(2, 3, s));
+  col = mix3(col, e, smoothstepJS(3, 4, s));
+  return mix3(col, a, smoothstepJS(4, 5, s)); }
+function seg6JS(k, t){
+  if(k === 0) return grad5JS(t, [0.267,0.005,0.329], [0.231,0.318,0.545], [0.128,0.567,0.551], [0.369,0.789,0.383], [0.993,0.906,0.144]);
+  if(k === 1) return grad5JS(t, [0.001,0.000,0.014], [0.231,0.059,0.439], [0.620,0.180,0.451], [0.969,0.412,0.271], [0.987,0.991,0.749]);
+  if(k === 2) return palJS(t, [0.5,0.5,0.5], [0.5,0.5,0.5], [1.0,1.0,1.0], [0.0,0.10,0.20]);
+  if(k === 3) return palJS(t, [0.5,0.25,0.12], [0.5,0.36,0.20], [1.0,1.0,0.65], [0.0,0.08,0.18]);
+  if(k === 4) return palJS(t, [0.5,0.5,0.5], [0.5,0.5,0.5], [1.0,1.0,1.0], [0.0,0.333,0.667]);
+  return palJS(t, [0.15,0.40,0.52], [0.20,0.36,0.46], [1.0,1.0,1.0], [0.62,0.55,0.45]);
+}
+function stopsJS(t){                       // mirror of stops() in FRAG
+  const T = uStopT, C = uStopC, n = stopsN;
+  const s = fracJS(t - T[0]) + T[0];
+  let i = 0;
+  while(i + 1 < n && s >= T[i + 1]) i++;
+  const last = i + 1 >= n, j = last ? 0 : i + 1, t1 = last ? T[0] + 1 : T[j];
+  const w = (s - T[i]) / (t1 - T[i]);
+  return [C[i*3]   + (C[j*3]   - C[i*3])   * w,
+          C[i*3+1] + (C[j*3+1] - C[i*3+1]) * w,
+          C[i*3+2] + (C[j*3+2] - C[i*3+2]) * w];
+}
+function colorizeJS(t, p){
+  if(p === 8) return stopsJS(t);
+  if(p === 6){ const u = fracJS(t); return [u, u, u]; }
+  if(p < 6) return seg6JS(p, t);
+  const q = fracJS(t) * 6, k = Math.floor(q), u = q - k;
+  return mix3(seg6JS(k, u), seg6JS((k + 1) % 6, 0), smoothstepJS(0.82, 1, u));
+}
+const legendCanvas = $('legend'), lctx = legendCanvas.getContext('2d');
+const c8 = v => { v = Math.round(v * 255); return v < 0 ? 0 : v > 255 ? 255 : v; };
+const fmt = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);   // signed, U+2212 minus
+let mouseUV = { x: 0, y: 0 };   // shader-space UV under the cursor (0,0 = screen centre)
+
+/* deviation the shader renders at shader-UV p: exact CPU mirror of main()'s
+   coarse slope + centred octave sum, from the LIVE uniforms. Raw field units. */
+function devAt(p){
+  let v = uGradJS[0]*p.x + uGradJS[1]*p.y;
+  for(let m = 0; m < OCT; m++){
+    if(uAmp[m] === 0) continue;
+    const rx = uRot[m*2], ry = uRot[m*2+1];
+    const rux = rx*p.x - ry*p.y, ruy = ry*p.x + rx*p.y;     // rotate uv by θ_m
+    const Px = uFrac[m*2]   + uScale[m]*rux;
+    const Py = uFrac[m*2+1] + uScale[m]*ruy;
+    v += uAmp[m] * (gnoiseJS(uCellX[m], uCellY[m], Px, Py) - uNC[m]);
+  }
+  return v;
+}
+// unwrapped ribbon position at shader-UV p (fract of this = shader's t)
+const tAt = p => phaseUn + devAt(p) * lastInvL;
+
+/* the color gauge: keep the ribbon position (color) of one world point fixed
+   across a view/state mutation. uvOld = the point's screen UV before, uvNew
+   after. All zoom/pan/slider changes route through here, so the point under
+   the cursor keeps its exact color and the mapping stays continuous. */
+function reanchor(uvOld, mutate, uvNew){
+  const tKeep = tAt(uvOld);
+  mutate();
+  lastInvL = buildOctaves(view, state.H);
+  phaseUn = tKeep - devAt(uvNew) * lastInvL;
+}
+
+function drawLegend(){
+  const tC = tAt(mouseUV);                                  // ribbon position under cursor
+  const halfT = 3 * lastSigma * lastInvL;                   // ±3σ window, in ribbon units
+  const w = legendCanvas.width, h = legendCanvas.height, img = lctx.createImageData(w, h);
+  for(let x = 0; x < w; x++){
+    const t = tC + (x / (w - 1) * 2 - 1) * halfT;           // centre column = cursor
+    const c = colorizeJS(t, state.palette), r = c8(c[0]), g = c8(c[1]), b = c8(c[2]);
+    for(let y = 0; y < h; y++){ const i = (y*w + x) * 4; img.data[i] = r; img.data[i+1] = g; img.data[i+2] = b; img.data[i+3] = 255; }
+  }
+  lctx.putImageData(img, 0, 0);
+  $('tkM').textContent = fmt(tC * 6);                       // unwrapped ribbon odometer
+}
+
+/* ---------- controls ----------
+   every mutation routes through reanchor(), which rebuilds the uniforms
+   synchronously — so the CPU mirror always matches `view`/`state`, and the
+   color under the cursor is preserved exactly across the change. */
+$('H').addEventListener('input', e => {
+  const v = parseFloat(e.target.value); $('hVal').textContent = v.toFixed(2);
+  reanchor(mouseUV, () => { state.H = v; }, mouseUV); requestRender();
+});
+function setPalette(name){
+  const st = PALETTES[name];
+  state.paletteName = name;
+  state.palette = st ? 8 : 7;
+  stopsN = st ? st.length : 0;
+  (st || []).forEach(([t, hex], i) => {
+    uStopT[i] = t;
+    for(let c = 0; c < 3; c++) uStopC[i*3 + c] = parseInt(hex.slice(1 + 2*c, 3 + 2*c), 16) / 255;
+  });
+  for(const b of $('pals').children) b.classList.toggle('on', b.textContent === name);
+  requestRender();
+}
+for(const name of Object.keys(PALETTES)){
+  const b = document.createElement('button');
+  b.textContent = name; b.title = name + ' palette';
+  b.addEventListener('click', () => setPalette(name));
+  $('pals').appendChild(b);
+}
+setPalette('journey');
+const cyclePalette = () => {
+  const names = Object.keys(PALETTES);
+  setPalette(names[(names.indexOf(state.paletteName) + 1) % names.length]);
+};
+function setPanelHidden(hide){
+  $('panel').classList.toggle('hidden', hide);
+  $('mini').classList.toggle('hidden', !hide);
+}
+$('minBtn').addEventListener('click', () => setPanelHidden(true));
+$('mini').addEventListener('click', () => setPanelHidden(false));
+const setInfo = show => $('info').classList.toggle('hidden', !show);
+$('infoBtn').addEventListener('click', () => setInfo(true));
+$('infoClose').addEventListener('click', () => setInfo(false));
+$('info').addEventListener('mousedown', e => { if(e.target === $('info')) setInfo(false); });
+addEventListener('keydown', e => {
+  if(e.key === 'h' || e.key === 'H') setPanelHidden(!$('panel').classList.contains('hidden'));
+  else if(e.key === 'i' || e.key === 'I') setInfo($('info').classList.contains('hidden'));
+  else if(e.key === 'p' || e.key === 'P') cyclePalette();
+  else if(e.key === 'Escape') setInfo(false);
+});
+
+/* ---------- interaction: scroll = zoom-at-cursor, drag = pan ---------- */
+const pxToUV = (x, y) => ({ x: (x - innerWidth*0.5)/innerHeight, y: (innerHeight*0.5 - y)/innerHeight });
+const toUV = e => pxToUV(e.clientX, e.clientY);
+
+// add a small world-space delta (dx,dy in screen-height units) to the centre, at the current zoom
+function shiftCentre(dx, dy){
+  const Lf = Math.floor(view.L), frac = view.L - Lf, k = Math.pow(2, -frac), sh = view.F - Lf;
+  view.Cx += bigScale(dx * k, sh);                // = round(dx · span · 2^F)
+  view.Cy += bigScale(dy * k, sh);
+}
+canvas.addEventListener('wheel', e => {
+  if(EMBED && !engaged) return;                   // in a feed: let the scroll pass through until clicked
+  e.preventDefault();
+  const m = toUV(e);
+  mouseUV = m;                                    // legend centres on the pixel under the cursor
+  const f = Math.exp(e.deltaY * 0.0015);          // scroll up → f<1 → zoom in
+  // the world point under the cursor stays at the cursor AND keeps its color
+  reanchor(m, () => {
+    shiftCentre(m.x * (1 - f), m.y * (1 - f));
+    view.L -= Math.log2(f);
+  }, m);
+  requestRender();
+}, { passive: false });
+
+let drag = null;
+canvas.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.classList.add('dragging'); });
+addEventListener('mouseup',   () => { drag = null; canvas.classList.remove('dragging'); });
+// track the cursor: on a plain hover, redraw the legend for the pixel under it
+// (no field re-render needed — the field is unchanged); while dragging, render() refreshes it.
+canvas.addEventListener('mousemove', e => { mouseUV = toUV(e); if(!drag) drawLegend(); });
+addEventListener('mousemove', e => {
+  if(!drag) return;
+  // the dragged world point rides with the cursor: anchor it (old uv → new uv)
+  reanchor(pxToUV(drag.x, drag.y), () => {
+    shiftCentre(-(e.clientX - drag.x) / innerHeight, (e.clientY - drag.y) / innerHeight);
+  }, toUV(e));
+  drag = { x: e.clientX, y: e.clientY };
+  requestRender();
+});
+
+/* ---------- touch: one finger = pan, two fingers = pinch-zoom ---------- */
+let touches = null;   // last seen positions (max 2 tracked)
+const touchList = e => Array.from(e.touches).slice(0, 2).map(t => ({ id: t.identifier, x: t.clientX, y: t.clientY }));
+canvas.addEventListener('touchstart',  e => { e.preventDefault(); touches = touchList(e); }, { passive: false });
+canvas.addEventListener('touchend',    e => { touches = touchList(e); });
+canvas.addEventListener('touchcancel', e => { touches = touchList(e); });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const now = touchList(e);
+  // finger set changed since last event: re-baseline, apply nothing (no jumps)
+  if(!touches || now.length !== touches.length || !now.every((t, i) => t.id === touches[i].id)){ touches = now; return; }
+  if(now.length === 1){
+    const uvOld = pxToUV(touches[0].x, touches[0].y), uvNew = pxToUV(now[0].x, now[0].y);
+    mouseUV = uvNew;    // legend reads the point under the finger
+    reanchor(uvOld, () => shiftCentre(uvOld.x - uvNew.x, uvOld.y - uvNew.y), uvNew);
+  } else if(now.length === 2){
+    const mid  = a => ({ x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 });
+    const dist = a => Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+    const p0 = mid(touches), p1 = mid(now);
+    const m0 = pxToUV(p0.x, p0.y), m1 = pxToUV(p1.x, p1.y);
+    const f = dist(touches) / dist(now);            // pinch out → f < 1 → zoom in
+    mouseUV = m1;
+    // the world point at the pinch midpoint follows the midpoint while span scales by f
+    reanchor(m0, () => {
+      shiftCentre(m0.x - m1.x * f, m0.y - m1.y * f);
+      view.L -= Math.log2(f);
+    }, m1);
+  }
+  touches = now;
+  requestRender();
+}, { passive: false });
+
+/* ---------- resize ---------- */
+function resize(){
+  const q = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.round(innerWidth * q), h = Math.round(innerHeight * q);
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  requestRender();
+}
+addEventListener('resize', resize);
+
+/* ---------- render on demand ----------
+   uniforms are rebuilt synchronously by whatever mutated the view/state
+   (reanchor / New sample), so render() only uploads and draws. */
+function render(){
+  gl.uniform2f(U.res, canvas.width, canvas.height);
+  gl.uniform1i(U.count, OCT);
+  gl.uniform1f(U.invL, lastInvL);
+  gl.uniform1f(U.phase, fracJS(phaseUn));
+  gl.uniform2f(U.grad, uGradJS[0], uGradJS[1]);
+  gl.uniform1i(U.palette, state.palette);
+  gl.uniform1i(U.stopN, stopsN);
+  gl.uniform1fv(U.stopT, uStopT);
+  gl.uniform3fv(U.stopC, uStopC);
+  gl.uniform1ui(U.seed, seed);
+  gl.uniform1uiv(U.cellX, uCellX);
+  gl.uniform1uiv(U.cellY, uCellY);
+  gl.uniform2fv(U.frac, uFrac);
+  gl.uniform2fv(U.rot, uRot);
+  gl.uniform1fv(U.scale, uScale);
+  gl.uniform1fv(U.amp, uAmp);
+  gl.uniform1fv(U.nc, uNC);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  const L = view.L;
+  depthEl.textContent = (Math.abs(L) < 19
+      ? (p => p >= 100 ? Math.round(p) : p.toFixed(p < 1 ? 3 : 2))(Math.pow(2, L))
+      : '10^' + (L * Math.LN2 / Math.LN10).toFixed(1)) + '×';
+
+  drawLegend();   // ribbon window under the cursor, from the fresh uniforms
+}
+function requestRender(){
+  if(pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; render(); });
+}
+
+/* ============================================================================
+   Verification: a CPU mirror of the field, to confirm the structure function
+   E[(f(x)-f(y))²] scales as r^{2H}. window.checkVariogram() returns the
+   log–log slope, which should be ≈ 2H.
+   ========================================================================== */
+function hash2JS(x, y){
+  let h = Math.imul(x, 2246822519) >>> 0;
+  h = (h ^ Math.imul(y, 3266489917)) >>> 0;
+  h = (h ^ Math.imul(seed, 668265263)) >>> 0;
+  h = (h ^ (h >>> 15)) >>> 0; h = Math.imul(h, 2246822519) >>> 0;
+  h = (h ^ (h >>> 13)) >>> 0; h = Math.imul(h, 3266489917) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h >>> 0;
+}
+function gdotJS(ix, iy, dx, dy){
+  const a = (hash2JS(ix >>> 0, iy >>> 0)) * (6.28318530718 / TWO32);
+  return Math.cos(a) * dx + Math.sin(a) * dy;
+}
+function gnoiseJS(bx, by, px, py){
+  const pix = Math.floor(px), piy = Math.floor(py);
+  const fx = px - pix, fy = py - piy;
+  const ix = (bx + pix) >>> 0, iy = (by + piy) >>> 0;
+  const n00 = gdotJS(ix,           iy,           fx,       fy);
+  const n10 = gdotJS((ix + 1) >>> 0, iy,         fx - 1,   fy);
+  const n01 = gdotJS(ix,           (iy + 1) >>> 0, fx,     fy - 1);
+  const n11 = gdotJS((ix + 1) >>> 0, (iy + 1) >>> 0, fx - 1, fy - 1);
+  const ux = fx*fx*fx*(fx*(fx*6 - 15) + 10);
+  const uy = fy*fy*fy*(fy*(fy*6 - 15) + 10);
+  const a = n00 + ux*(n10 - n00);
+  const b = n01 + ux*(n11 - n01);
+  return a + uy*(b - a);
+}
+// analytic gradient ∂n/∂P of gnoiseJS at local coord (px,py) — powers the exact
+// coarse-octave slope u_grad (octaves too coarse for per-pixel evaluation)
+function gnoiseGradJS(bx, by, px, py){
+  const pix = Math.floor(px), piy = Math.floor(py);
+  const fx = px - pix, fy = py - piy;
+  const ix = (bx + pix) >>> 0, iy = (by + piy) >>> 0;
+  const K = 6.28318530718 / TWO32;
+  const a00 = hash2JS(ix, iy) * K,                        c00 = Math.cos(a00), s00 = Math.sin(a00);
+  const a10 = hash2JS((ix + 1) >>> 0, iy) * K,            c10 = Math.cos(a10), s10 = Math.sin(a10);
+  const a01 = hash2JS(ix, (iy + 1) >>> 0) * K,            c01 = Math.cos(a01), s01 = Math.sin(a01);
+  const a11 = hash2JS((ix + 1) >>> 0, (iy + 1) >>> 0) * K, c11 = Math.cos(a11), s11 = Math.sin(a11);
+  const n00 = c00*fx + s00*fy,           n10 = c10*(fx - 1) + s10*fy;
+  const n01 = c01*fx + s01*(fy - 1),     n11 = c11*(fx - 1) + s11*(fy - 1);
+  const ux = fx*fx*fx*(fx*(fx*6 - 15) + 10), uy = fy*fy*fy*(fy*(fy*6 - 15) + 10);
+  const dux = 30*fx*fx*(fx - 1)*(fx - 1),    duy = 30*fy*fy*(fy - 1)*(fy - 1);
+  const nx0 = n00 + ux*(n10 - n00),          nx1 = n01 + ux*(n11 - n01);
+  const cx0 = c00 + ux*(c10 - c00),          cx1 = c01 + ux*(c11 - c01);
+  const sx0 = s00 + ux*(s10 - s00),          sx1 = s01 + ux*(s11 - s01);
+  const gx = cx0 + uy*(cx1 - cx0) + dux*((n10 - n00) + uy*((n11 - n01) - (n10 - n00)));
+  const gy = sx0 + uy*(sx1 - sx0) + duy*(nx1 - nx0);
+  return [gx, gy];
+}
+// raw band-limited field at world point, anchored at the home zoom level
+function fieldJS(px, py, H){
+  let v = 0;                                      // variogram is measured at the home zoom (span = 1)
+  for(let m = 0; m < OCT; m++){
+    const j = m - CO, f = Math.pow(2, j);
+    const th = j * GOLDEN, c = Math.cos(th), s = Math.sin(th);
+    const X = (px * f) * c - (py * f) * s;
+    const Y = (px * f) * s + (py * f) * c;
+    const bx = cellMod(X), by = cellMod(Y);
+    const w = smoothstep01(m + 1) * smoothstep01(OCT - 1 - m);   // slot window at frac = 0
+    v += Math.pow(2, -H * j) * w * gnoiseJS(bx, by, X - Math.floor(X), Y - Math.floor(Y));
+  }
+  return v;
+}
+window.checkVariogram = function(H){
+  H = H == null ? state.H : H;
+  const rows = [];
+  for(const r of [1/256, 1/128, 1/64, 1/32, 1/16, 1/8]){   // world-space lags within the band
+    let sum = 0; const M = 6000;
+    for(let k = 0; k < M; k++){
+      const x = (Math.random() - 0.5) * 4, y = (Math.random() - 0.5) * 4;
+      const ang = Math.random() * 6.2831853, dx = r*Math.cos(ang), dy = r*Math.sin(ang);
+      const d = fieldJS(x, y, H) - fieldJS(x + dx, y + dy, H);
+      sum += d * d;
+    }
+    rows.push([r, sum / M]);
+  }
+  let n = rows.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for(const [r, v] of rows){ const X = Math.log(r), Y = Math.log(v); sx += X; sy += Y; sxx += X*X; sxy += X*Y; }
+  const slope = (n*sxy - sx*sy) / (n*sxx - sx*sx);
+  return { variogram: rows, logLogSlope: slope, expected_2H: 2*H };
+};
+
+/* ---------- embed (?embed=1, the X player card): zoom in on its own ----------
+   Through reanchor, like a wheel step at the centre, so the centre keeps its colour.
+   Any touch pauses it; it resumes after AUTO_IDLE ms without one. The wheel is only
+   taken once the card has been clicked, so scrolling the timeline over it still scrolls. */
+const EMBED = new URLSearchParams(location.search).has('embed');
+const AUTO_RATE = 0.2, AUTO_IDLE = 5000;          // zoom levels per second (5 s per doubling); ms
+let engaged = false, lastTouch = -Infinity, autoT = null;
+function autoZoom(t){
+  requestAnimationFrame(autoZoom);
+  const dt = autoT == null ? 0 : Math.min(0.1, (t - autoT) / 1000);
+  autoT = t;
+  if(drag || (touches && touches.length) || t - lastTouch < AUTO_IDLE) return;
+  const c = { x: 0, y: 0 };
+  reanchor(c, () => { view.L += AUTO_RATE * dt; }, c);
+  render();
+}
+if(EMBED){
+  document.body.classList.add('embed');
+  const touched = () => { engaged = true; lastTouch = performance.now(); };
+  canvas.addEventListener('pointerdown', touched);
+  canvas.addEventListener('touchstart', touched);
+  canvas.addEventListener('touchmove', touched);
+  canvas.addEventListener('wheel', () => { if(engaged) lastTouch = performance.now(); });
+  addEventListener('mousemove', () => { if(drag) lastTouch = performance.now(); });
+}
+
+/* ---------- go ---------- */
+lastInvL = buildOctaves(view, state.H);
+drawLegend();
+resize();
+if(EMBED) requestAnimationFrame(autoZoom);
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://rdaems.github.io/sitemap.xml
+Sitemap: https://rembert.daems.me/sitemap.xml

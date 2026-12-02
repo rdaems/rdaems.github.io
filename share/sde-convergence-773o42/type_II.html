@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <title>MA-fBM Type II · convergence rate</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body);"></script>
+  <style>
+    :root {
+      --bg:        #fafafa;
+      --card:      #ffffff;
+      --border:    #e5e7eb;
+      --text:      #1f2937;
+      --muted:     #6b7280;
+      --accent:    #3b6fc1;
+      --reference: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1.5rem 3rem;
+      line-height: 1.5;
+    }
+    main { max-width: 920px; margin: 0 auto; }
+
+    .nav { display: inline-flex; background: #f3f4f6; border: 1px solid var(--border); border-radius: 7px; padding: 2px; margin: 0 0 1rem; }
+    .nav a { padding: .3rem .9rem; font-size: .85rem; color: var(--muted); text-decoration: none; border-radius: 5px; transition: background .12s, color .12s; }
+    .nav a.active { background: white; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .nav a:hover:not(.active) { color: var(--text); }
+
+    h1 { font-size: 1rem; font-weight: 500; letter-spacing: .01em; color: var(--muted); margin: 0 0 1.5rem; }
+    h1 strong { color: var(--text); font-weight: 600; }
+    h2 { font-size: .95rem; font-weight: 600; margin: 0 0 .5rem; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+
+    .predicted-note { font-size: .85rem; color: var(--muted); padding: .25rem 0; line-height: 1.6; }
+    .predicted-note code { font-size: .85rem; color: var(--text); }
+
+    .plot-card { padding: 0.75rem 1.25rem 1rem; }
+    .plot-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .25rem 0 .25rem; }
+    .plot-title { font-size: .95rem; font-weight: 600; }
+    .plot-controls { display: grid; grid-template-columns: max-content 14rem 3rem; gap: .55rem .75rem; align-items: center; }
+    .plot-controls label { color: var(--muted); font-size: .9rem; }
+    .plot-controls .val { font-variant-numeric: tabular-nums; text-align: right; font-size: .9rem; }
+    input[type=range] { accent-color: var(--accent); width: 100%; }
+
+    .plot { width: 100%; height: 380px; }
+    .legend-row { display: flex; gap: 1.25rem; font-size: .82rem; color: var(--muted); padding: .25rem .5rem 0; flex-wrap: wrap; }
+    .legend-row .swatch { display: inline-block; width: 1.5rem; height: 2px; vertical-align: middle; margin-right: .3rem; }
+    .legend-row .swatch.dash { border-top: 2px dashed var(--reference); height: 0; background: none; }
+    .legend-row .swatch.solid { background: var(--accent); }
+
+    .math p { margin: .5rem 0; }
+    .math .proof-sketch { font-size: .9rem; color: var(--text); background: #f8fafc; border-left: 3px solid var(--accent); padding: .6rem .85rem; margin: .9rem 0; border-radius: 0 6px 6px 0; }
+    .math .numerics { font-size: .9rem; color: var(--text); padding-top: .25rem; border-top: 1px solid var(--border); margin-top: 1rem; }
+    .math .numerics .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <nav class="nav">
+    <a href="type_I"  class="">Type I</a>
+    <a href="type_II" class="active">Type II</a>
+  </nav>
+
+  <h1>L²-optimal MA-fBM approximation error  ·  <strong>Type II</strong>  ·  T = 1</h1>
+
+  <section class="card">
+    <div class="predicted-note">γ endpoints scale per-point as <code>exp(±π√K / ((d − H or H)·A(H)))</code>, with A<sup>(II)</sup>(H) = √(1/H + 1/(d − H)), where <strong>d = 3/2 for H &lt; 1/2</strong> (rough regime, µ-density) or <strong>d = 5/2 for H &gt; 1/2</strong> (smooth regime, ν-density / U-basis analysis). The constant π comes from the log-trapezoid (sinc) comparison weights on the geometric grid and supersedes the Bayer–Breneis block-Gauss constant α = 1.06418 used in earlier versions of these pages. See proof below.</div>
+  </section>
+
+  <section class="card plot-card">
+    <div class="plot-header">
+      <span class="plot-title">Error vs K</span>
+      <div class="plot-controls">
+        <label for="H">H</label>
+        <input id="H" type="range" min="0" max="9" step="1" value="2">
+        <span class="val" id="H-val">0.3</span>
+      </div>
+    </div>
+    <div id="plotK" class="plot"></div>
+    <div class="legend-row">
+      <span><span class="swatch solid"></span>empirical: \(\mathcal{E}^{(II)}(\omega^*)\)</span>
+      <span><span class="swatch dash"></span>predicted rate: \(E_0\cdot\exp(-(2\pi/A^{(II)})(\sqrt K - \sqrt{K_0}))\)</span>
+      
+    </div>
+  </section>
+
+  <section class="card math">
+    <h2>Type II convergence rate</h2>
+    <p>
+      Let \(\omega^*\) minimize the time-integrated MSE \(I(\omega) = \int_0^T \mathbb{E}\!\left[\,(B^H_t - \hat B^H_t)^2\right] dt\) on geometric nodes \(\gamma_k = \gamma_{\min}^{1-z_k}\,\gamma_{\max}^{z_k}\), \(z_k = (k-1)/(K-1)\), \(k=1,\dots,K\). With endpoints scaled per-point as
+    </p>
+    \[
+      \gamma_{\min} \asymp \exp\!\Big(\!-\frac{\pi\sqrt K}{(d - H)\,A^{(II)}}\Big), \qquad
+      \gamma_{\max} \asymp \exp\!\Big(\!+\frac{\pi\sqrt K}{H\,A^{(II)}}\Big),
+    \]
+    <p>where \(\pi\) is the Mellin-strip constant of the log-trapezoid comparison (McLean 2018; it supersedes Bayer & Breneis&rsquo;s block-Gauss \(\alpha = 1.06418\)) and</p>
+    \[
+      A^{(II)}(H) = \sqrt{\frac{1}{H} + \frac{1}{d - H}}, \qquad
+      d = \begin{cases} 3/2 & H < 1/2 \quad (\text{rough, } \mu\text{-density}) \\ 5/2 & H > 1/2 \quad (\text{smooth, } \nu\text{-density}) \end{cases}
+    \]
+    <p>the error obeys</p>
+    \[
+      \mathcal{E}^{(II)}(\omega^*) \;\le\; C(H, T)\,\exp\!\Big(\!-\frac{2\pi}{A^{(II)}}\sqrt K\Big).
+    \]
+    <p>
+      Convention: the Mandelbrot–Van Ness kernel is normalized as \(G(u) = V_H^{-1/2}\,u^{H-1/2}/\Gamma(H+\tfrac12)\) with \(V_H = \Gamma(2-2H)\,\operatorname{sinc}(H-\tfrac12)/(2H)\), so that Type I satisfies \(\operatorname{Var}(B^H_t) = t^{2H}\) (manuscript convention). The thesis and <code>sde.markov_approximation</code> use the unnormalized kernel instead; \(\mathcal{E}(\omega^*)\) is invariant under the rescaling (weights scale by \(V_H^{-1/2}\), cost and normalizer by \(V_H^{-1}\)), so the curves above are identical in either convention. In the sketches below, \(c_H = V_H^{-1/2}\big/\big[\Gamma(H+\tfrac12)\,\Gamma(\tfrac12-H)\big]\).
+    </p>
+
+    <div class="proof-sketch">
+  <strong>Proof sketch (H &lt; 1/2, rough regime).</strong>
+  The optimal weights \(\omega^*\) solve the linear system \(A\omega^* = b\), exactly the minimizer of the quadratic \(I(\omega) = \omega^\top A\omega - 2 b^\top \omega + c\). By <em>quasi-optimality</em> (Céa-style), \(I(\omega^*) \le I(\omega^{\text{cmp}})\) for any comparison weights on the same geometric nodes — so it suffices to exhibit good comparison weights. Take the <em>log-trapezoid</em> weights (McLean 2018): the geometric grid is the image of a uniform grid under \(\gamma = e^y\), and the trapezoid rule for \(\Gamma(\beta)u^{-\beta} = \int e^{\beta y - u e^y}dy\), \(\beta = 1/2 - H\), assigns node \(\gamma_j\) the explicit positive weight \(h\,c_H\,\gamma_j^{\beta}\). Poisson summation with the Mellin symbol \(u^{-\beta+2\pi i\xi}\Gamma(\beta - 2\pi i\xi)\) gives a discretization error that is <em>relative and uniform in u</em>: \(\le \rho(h)\,G(u)\) with \(\rho(h) \approx e^{-\pi^2/h}\) (the π² is the width of the Γ analyticity strip). Truncation gives head \(\sim \gamma_{\min}^{3-2H}\) (constant absorbed by the \(\gamma_0 = 0\) node), tail \(\sim \gamma_{\max}^{-2H}\). Balancing head, tail and \(e^{-2\pi^2 K/W}\) (W = log-window) yields \(A^{(II,&lt;)}(H) = \sqrt{1/H + 1/(3/2 - H)}\) and rate constant \(2\pi/A\).
+</div>
+<div class="proof-sketch">
+  <strong>Proof sketch (H &gt; 1/2, smooth regime).</strong>
+  For H &gt; 1/2 the natural representation switches to the \(\nu\)-density (thesis Eq. 3.17) with \(\tau\,\mathcal{L}(\nu)(\tau) = \tau^{H-1/2}/\Gamma(H+1/2)\) (Eq. 3.26), so \(G(u) = V_H^{-1/2}\,u \cdot K_\nu(u)\) where \(K_\nu(u) := \int_0^\infty e^{-\gamma u} \nu(\gamma)\,d\gamma\). The U-basis \(\hat B^{(II)}_H(t) = \sum_k \omega_k U_{\gamma_k}(t) = \int_0^t (t-s)\,\hat G_\nu(t-s)\,dW_s\) reduces fitting \(G\) to fitting \(V_H^{-1/2} K_\nu\) by a sum of exponentials \(\hat G_\nu(u)\). The Itô-isometry error gains an extra \(u^2\) factor inside:
+  \[I^{(II,&gt;)}(\omega) = \int_0^T (T - u)\,u^2\,[V_H^{-1/2} K_\nu(u) - \hat G_\nu(u)]^2\,du.\]
+  The same log-trapezoid weights on the \(\nu\)-density (Mellin exponent \(\beta_\nu = 3/2 - H\)) again give a relative, uniform-in-u discretization error — the \((T-u)u^2\) weight passes through untouched. Head leading term is constant in \(u\) (absorbed by the \(\gamma_0 = 0\) trick), residual linear-in-\(u\) with prefactor \(\gamma_{\min}^{5/2 - H}\); after the \((T-u)u^2\) weight:
+  \[\text{head}_{II,&gt;} \sim \frac{T^6}{30}\,\gamma_{\min}^{5 - 2H}, \qquad \text{tail}_{II,&gt;} \sim \gamma_{\max}^{-2H}\;\text{(unchanged)}.\]
+  Balancing gives \(A^{(II,&gt;)}(H) = \sqrt{1/H + 1/(5/2 - H)}\). The Y-basis approximation in <code>omega_optimized_2_mp</code> realises this implicitly via finite-differencing of \(\partial_\gamma Y\) (thesis Sec. 3.7.4 / Eq. 3.31). On π-scaled windows the empirical slopes match \(2\pi/A^{(II)}\) within 3–6% in <em>both</em> regimes (window_scan.py); the ~30% smooth-regime "slack" seen on the earlier α-scaled windows was a window artifact.
+</div>
+
+    <p class="numerics">
+      At <strong>H = <span id="H-display">0.3</span></strong>:
+      \(A^{(II)}\) = <span class="val" id="A-display">—</span>,
+      slope \(2\pi/A^{(II)}\) = <span class="val" id="slope-display">—</span>.
+    </p>
+  </section>
+</main>
+
+<script>
+const DATA = {"T": 1.0, "alpha": 3.141592653589793, "Ks": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100], "Hs": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], "E": [[0.3723197102759369, 0.11802674130507541, 0.03966400248164973, 0.018937500537105436, 0.010310962911455961, 0.005213213644763541, 0.0026996089135316, 0.001626176974745658, 0.0010513691919237947, 0.0006446151968913311, 0.0003874910111320099, 0.00025436529067944725, 0.00017914110084674324, 0.00012232496166619916, 7.994299996398355e-05, 5.435804273173898e-05, 3.98426691786216e-05, 2.9280210217582278e-05, 2.0498646738210796e-05, 1.4272221164206223e-05, 1.0555921375963643e-05, 8.1122503375265e-06, 6.051966097238694e-06, 4.354484976813683e-06, 3.2066902295731624e-06, 2.4955155141503604e-06, 1.9576618790612466e-06, 1.4773439342262702e-06, 1.0947647492733085e-06, 8.420416968157862e-07, 6.750877279844752e-07, 5.355662585902262e-07, 4.0936738384444945e-07, 3.1182751242936395e-07, 2.4752708676035904e-07, 2.0211631011836475e-07, 1.6175491153049036e-07, 1.2534703684772287e-07, 9.77427679882485e-08, 7.934938079791236e-08, 6.561584164392137e-08, 5.296286765402357e-08, null, null, null, null, null, null, null, null], [0.14429692842871866, 0.015021495634145463, 0.005235330049601215, 0.0012211685054847542, 0.0005474321566096475, 0.00018815739194367735, 9.355575443198118e-05, 4.141317888113267e-05, 2.0574742024431442e-05, 1.1212395174671735e-05, 5.42309991340307e-06, 3.411051354503153e-06, 1.6885754490691905e-06, 1.1012379084249783e-06, 6.090549071064485e-07, 3.720042535029908e-07, 2.3964755292493395e-07, 1.3608172287325776e-07, 9.599239785703948e-08, 5.607718276121419e-08, 3.814212937777159e-08, 2.5264383411176372e-08, 1.5669306660645367e-08, 1.1483021170351626e-08, 7.102630187493425e-09, 5.066120066065843e-09, 3.499005123863321e-09, 2.2737656496595986e-09, 1.7185363480407822e-09, 1.1181852593984838e-09, 8.113356226381863e-10, 5.885750906530027e-10, 3.917958335452553e-10, 3.0287861561031063e-10, 2.0735653827070747e-10, 1.499614621388208e-10, 1.1429888127001574e-10, 7.76132582492948e-11, 6.031686761490319e-11, 4.374178814892874e-11, 3.119016351150709e-11, 2.4688896208701808e-11, 1.7322848082666625e-11, 1.3226943862159149e-11, 1.019011109272315e-11, 7.215469062969943e-12, 5.770844628340284e-12, 4.8814640778291665e-12, 3.2339189117065215e-12, 2.5886279873652775e-12], [0.04439050525534981, 0.0028662763896992647, 0.0004211822774026536, 0.00013662294500687544, 3.725515980258534e-05, 1.025980566115274e-05, 4.848898459932296e-06, 1.8020487121460545e-06, 7.010080706359144e-07, 3.8354918432205317e-07, 1.5459284394564267e-07, 8.053819896276259e-08, 4.349271819824278e-08, 1.9666508588498787e-08, 1.2323078576288447e-08, 6.057264577565202e-09, 3.5023356830309754e-09, 2.0915010205069224e-09, 1.0880429831279685e-09, 7.296834566200313e-10, 3.8693656132099564e-10, 2.538417602119771e-10, 1.5144468173698034e-10, 9.114354075727037e-11, 6.135060507091721e-11, 3.5055581062164175e-11, 2.4949220781380556e-11, 1.457206503564786e-11, 1.0185031434567048e-11, 6.415256226850818e-12, 4.2361238341631115e-12, 2.909441337296907e-12, 1.9878911779967996e-12, 1.3507950468739159e-12, 9.557449421839691e-13, 6.399081921413328e-13, 4.302513335645165e-13, 3.0891992847266655e-13, 2.1583262327352848e-13, 1.520215998860724e-13, 1.1034289739083095e-13, 7.599746860938628e-14, 5.572491401757444e-14, 3.8590346978661404e-14, 2.7923448356634394e-14, 1.9935687286907287e-14, 1.4968454410551225e-14, 1.0389465085965906e-14, 8.095151543997591e-15, 5.506026141777239e-15], [0.0068556820359349895, 0.0004598004915521873, 4.7592805618583353e-05, 7.984212786969555e-06, 1.6648162975969216e-06, 4.555074052202976e-07, 1.670226819330805e-07, 7.026515537038545e-08, 2.8348629928340138e-08, 1.0474803769552848e-08, 4.011467464697836e-09, 1.9013619614085965e-09, 1.0150505238010855e-09, 4.960042142552256e-10, 2.2029965865601769e-10, 1.0843296320580979e-10, 6.319764584271465e-11, 3.5401386016747875e-11, 1.7636780114923265e-11, 9.315904493627277e-12, 5.7506103847050085e-12, 3.4203281341455556e-12, 1.82432953217486e-12, 1.1536173815975558e-12, 7.309639956261471e-13, 4.1510899401216563e-13, 2.5791285438210475e-13, 1.7651055844743008e-13, 1.0098655755027673e-13, 6.978896870598964e-14, 4.5020204128936666e-14, 2.572348703245261e-14, 1.8268519801848092e-14, 1.2130128908012411e-14, 7.44258214243487e-15, 4.664909560125729e-15, 3.508082039368835e-15, 2.1162289076121183e-15, 1.635265718078478e-15, 1.050070205476302e-15, 7.067492897937589e-16, 5.045159631046862e-16, 3.2893732545275145e-16, 2.255901363208864e-16, 1.679672992301067e-16, 1.0752432858849884e-16, 8.160882525973892e-17, 5.577015692405858e-17, 3.796505682975407e-17, 2.8008114720441265e-17], [0.0031352767827383683, 0.00013221202341863526, 1.8851376562332165e-06, 1.7904480068906928e-08, 1.2563189379485784e-10, 6.660127969844744e-13, 2.7498029124417017e-15, 9.067793299247968e-18, 2.423628021776752e-20, 5.33137080415809e-23, 9.766786784238395e-26, 1.5047703060476154e-28, 1.9676199120332567e-31, 2.1998455278196074e-34, 2.117425025158756e-37, 1.7651842943867699e-40, 1.281419450187106e-43, 8.140221311092272e-47, 4.545142850821034e-50, 2.239764009996568e-53, 9.777126401364003e-57, 3.7938250546613665e-60, 1.312726532258046e-63, 4.0624171104889805e-67, 1.1275045396570561e-70, 2.8137503667859052e-74, 6.32896659752382e-78, 1.2860019342527088e-81, 2.3656987572600194e-85, 3.947722659013113e-89, 6.243093749336705e-93, 3.8912649981379515e-94, 0.0, 1.830274996432861e-95, 3.8502782560904006e-94, 1.472575663596834e-94, 7.253078662974878e-95, 6.157909577941136e-95, 8.482860230548411e-95, 3.019477654147396e-95, 0.0, 0.0, 0.0, 5.010506683492913e-96, 3.5726142579174204e-95, 0.0, 1.3863401223930646e-95, 0.0, 1.536875133660538e-95, 0.0], [0.017229862203836155, 4.113209185625427e-05, 5.444594498768094e-06, 3.5200373194558635e-07, 5.283015958405207e-08, 1.0827933409456969e-08, 3.0529949004620177e-09, 9.919765012771423e-10, 3.0931441248735505e-10, 8.902132508917603e-11, 2.7561941593215525e-11, 1.0965302240279933e-11, 4.853657709252412e-12, 1.9266875044637868e-12, 7.106524396655169e-13, 3.073829294997115e-13, 1.5428468673345543e-13, 7.097586332418578e-14, 2.996437928170092e-14, 1.449158508678183e-14, 7.816584017345342e-15, 3.807540479815492e-15, 1.7802570479276482e-15, 9.65356610492925e-16, 5.363445992189121e-16, 2.673959804521971e-16, 1.39981826478305e-16, 8.226489099444662e-17, 4.4961482830676094e-17, 2.486864810217781e-17, 1.5647614067332294e-17, 8.275174516778561e-18, 4.933603393903323e-18, 3.021446254187483e-18, 1.6524474212587647e-18, 1.0986269675404083e-18, 6.22518828142196e-19, 3.8541803363704403e-19, 2.407091780382098e-19, 1.4077046714562395e-19, 9.064307900374544e-20, 5.51198755733662e-20, 3.3904021501688005e-20, 2.2022608312011425e-20, 1.330705874818813e-20, 8.682140314789604e-21, 5.584955661987225e-21, 3.4398461653132126e-21, 2.3892459430689232e-21, 1.4379241812149568e-21], [0.03756138883450408, 2.9932954763097583e-05, 6.799746329392641e-06, 5.183227832870107e-07, 7.680870767108616e-08, 1.4566221506261098e-08, 3.273171612723121e-09, 8.349056839838542e-10, 2.287482802103455e-10, 6.692940024452096e-11, 2.0531515730414754e-11, 6.8063229286522945e-12, 2.473979846870993e-12, 9.980311473038997e-13, 4.3052701874723556e-13, 1.8921726733346187e-13, 8.185496997227043e-14, 3.4713426108111594e-14, 1.4926053813291274e-14, 6.810275611483747e-15, 3.3459232807718546e-15, 1.700479043571886e-15, 8.510404633540444e-16, 4.1428981521839684e-16, 2.0874816034988816e-16, 1.1025269977628904e-16, 6.296918799043607e-17, 3.1965458717735733e-17, 1.7483155298541222e-17, 9.69420149326241e-18, 5.546254985366569e-18, 2.8979321005476836e-18, 1.755393988411432e-18, 1.0255872595448358e-18, 5.638893956454054e-19, 3.4836464487735814e-19, 2.017234373423888e-19, 1.1588493600006287e-19, 6.625888039411116e-20, 4.2814761960879825e-20, 2.5221271817021735e-20, 1.470124888920402e-20, 9.014512982631269e-21, 5.795189709140319e-21, 3.3828780623709278e-21, 2.150007297826427e-21, 1.353617066436475e-21, 8.288530771015071e-22, 4.918840021332562e-22, 3.435794608891026e-22], [0.059590037431565, 2.4093795573455084e-05, 2.982232085311331e-06, 2.046352291518195e-07, 3.3795767861367976e-08, 6.599407564738917e-09, 1.5567529364367866e-09, 3.8711153085014554e-10, 1.083967596750411e-10, 3.201805332914499e-11, 1.0298062763649605e-11, 3.4674062175791264e-12, 1.2413804359455386e-12, 4.610478756755142e-13, 1.792284369191436e-13, 7.182516535178454e-14, 2.9856074169268224e-14, 1.2760441706804399e-14, 5.6311581137611706e-15, 2.553247297909043e-15, 1.2171978439626398e-15, 6.053562659018354e-16, 3.1071418051680443e-16, 1.502160001134824e-16, 7.360721878233278e-17, 3.664554793260669e-17, 1.958371659018568e-17, 1.052469466541643e-17, 5.667785115033758e-18, 2.9705882777276852e-18, 1.5637503396599101e-18, 8.744128619369414e-19, 4.51862197329856e-19, 2.8041977235399283e-19, 1.5404981970521547e-19, 8.49369596301978e-20, 4.9915172798878384e-20, 2.1722056728681003e-20, 1.7184208152424023e-20, 9.769909888612402e-21, 5.5981884056651666e-21, 3.4692007393129485e-21, 2.109825571216256e-21, 1.2469066037994375e-21, 7.344931191959113e-22, 4.427298832824342e-22, 2.8281193522738022e-22, 1.7469974981562394e-22, 1.0410292847716639e-22, 6.442517752569338e-23], [0.08085908761882724, 1.3268403607498835e-05, 1.4667437615898404e-06, 1.9840039000685638e-07, 2.55683652938013e-08, 3.322575040189963e-09, 5.876933018601323e-10, 1.545099526328391e-10, 4.45900689675566e-11, 1.4285517928599289e-11, 4.544174808260481e-12, 1.5283725523172933e-12, 5.289947335308362e-13, 1.9277902751470874e-13, 7.336629380330785e-14, 2.90948149922543e-14, 1.1997057266334517e-14, 5.0964907697774276e-15, 2.3208181241193177e-15, 1.0333346330771239e-15, 4.904865917987217e-16, 2.371443590152775e-16, 1.1125353434663432e-16, 5.483216562745151e-17, 2.691660318882238e-17, 1.3303835242120147e-17, 6.6672149675395145e-18, 3.4233366097354018e-18, 1.7568502394906944e-18, 9.422491134740059e-19, 5.177595880334244e-19, 2.731138972073575e-19, 1.5132062628105997e-19, 8.266691595321174e-20, 4.500582924212531e-20, 2.4749217458918107e-20, 1.3924991778024026e-20, 8.163976435202147e-21, 4.55060127363157e-21, 2.692808222208425e-21, 1.5473473760230714e-21, 8.98701030802357e-22, 5.201088114582417e-22, 3.065181829838693e-22, 1.79442874897445e-22, 1.0960381415921468e-22, 6.776157505088861e-23, 4.0833657097688455e-23, 2.459724824912181e-23, 1.4780252606766755e-23], [0.10004460840986035, 1.0647374117283788e-05, 1.390635097471712e-06, 8.553330495312735e-08, 6.913417049811281e-09, 1.8535363308095104e-09, 3.591316810621542e-10, 7.272386804997231e-11, 2.0208052955341815e-11, 6.288830964123071e-12, 2.092435534385439e-12, 6.722593334756456e-13, 2.288696605036267e-13, 8.494405544396746e-14, 3.300393649015453e-14, 1.3437751929351198e-14, 5.566116428302219e-15, 2.376041808669013e-15, 1.0289835503757673e-15, 4.608387506563031e-16, 2.0957614338378612e-16, 9.594072060341071e-17, 4.5342814024510147e-17, 2.1799994316543554e-17, 1.054788142116903e-17, 5.181094982748714e-18, 2.597326744929439e-18, 1.3172462550916064e-18, 6.642633534252515e-19, 3.4783734755608358e-19, 1.8230652503471166e-19, 9.63738772144939e-20, 5.1420137319113275e-20, 2.771676330226412e-20, 1.5065367500682913e-20, 8.266030207952438e-21, 4.589865025759234e-21, 2.548539801755329e-21, 1.4360319497194021e-21, 8.188571686646261e-22, 4.738220803537951e-22, 2.736746870448106e-22, 1.5645553802288121e-22, 9.239900524884828e-23, 5.491475473843764e-23, 3.2660587917697446e-23, 1.909820092794393e-23, 1.1515453447202733e-23, 6.934653607119273e-24, 4.176771461077574e-24]], "Eeps": null};
+const ALPHA = DATA.alpha;
+const FBM_TYPE = 2;                              // 1 or 2
+const Hs = DATA.Hs;
+const Ks = DATA.Ks;
+
+// Type I: a_denom = 1 for all H. Type II: 3/2 if H < 1/2 (mu-density),
+// 5/2 if H > 1/2 (nu-density / U-basis analysis with extra u^2 factor).
+function aDenom(H) {
+  if (FBM_TYPE === 1) return 1.0;
+  return H < 0.5 ? 1.5 : 2.5;
+}
+const ACCENT = '#3b6fc1';
+const REFERENCE = '#b91c1c';
+const EPS_COLOR = '#0e7a4f';
+
+const baseLayout = {
+  margin: { l: 60, r: 16, t: 8, b: 44 },
+  xaxis: { title: 'K', dtick: 10, gridcolor: '#eef0f3', zerolinecolor: '#eef0f3' },
+  yaxis: { title: 'ℰ(ω*)', type: 'log', exponentformat: 'power', gridcolor: '#eef0f3', zerolinecolor: '#eef0f3' },
+  showlegend: false,
+  paper_bgcolor: 'rgba(0,0,0,0)',
+  plot_bgcolor:  'rgba(0,0,0,0)',
+  font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif', size: 12, color: '#1f2937' },
+};
+const config = {
+  responsive: true,
+  displaylogo: false,
+  modeBarButtonsToRemove: ['lasso2d', 'select2d', 'toggleSpikelines', 'hoverCompareCartesian', 'hoverClosestCartesian'],
+};
+
+function A(H) {
+  const d = aDenom(H);
+  return Math.sqrt(1.0 / H + 1.0 / (d - H));
+}
+
+// K- and T-independent pure-ε memory bound: E^eps(0,H) = 1 - 3(2H+1) b_eps^2,
+// b_eps = (2H^2+5H+1)/(4(2H+1)(H+1)); equals 0 at H=1, <= (2/3)(1-H) on [1/2,1].
+function epsPure(H) {
+  const b = (2*H*H + 5*H + 1) / (4*(2*H + 1)*(H + 1));
+  return 1 - 3*(2*H + 1)*b*b;
+}
+
+function predictedGamma(K, H) {
+  const d = aDenom(H);
+  const Aval = A(H);
+  const s = Math.sqrt(K);
+  return [
+    Math.exp(-ALPHA * s / ((d - H) * Aval)),
+    Math.exp(+ALPHA * s / (H * Aval)),
+  ];
+}
+
+function firstValid(E) {
+  for (let i = 0; i < E.length; i++) if (E[i] !== null) return [Ks[i], E[i]];
+  return null;
+}
+
+function update() {
+  const idx = parseInt(document.getElementById('H').value);
+  const H = Hs[idx];
+  const E = DATA.E[idx];
+
+  const anchor = firstValid(E);
+  const Aval = A(H);
+  const rate = 2 * ALPHA / Aval;
+  let theory;
+  if (anchor === null || !isFinite(Aval)) {
+    theory = Ks.map(() => null);
+  } else {
+    const [K0, E0] = anchor;
+    theory = Ks.map(k => E0 * Math.exp(-rate * (Math.sqrt(k) - Math.sqrt(K0))));
+  }
+
+  const gammas = Ks.map(k => predictedGamma(k, H));
+
+  const traces = [
+    { x: Ks, y: E, mode: 'lines+markers',
+      line: { width: 2, color: ACCENT }, marker: { size: 5, color: ACCENT },
+      connectgaps: false, customdata: gammas,
+      hovertemplate: 'K = %{x}<br>ℰ = %{y:.3e}<br>γ ∈ [%{customdata[0]:.2e}, %{customdata[1]:.2e}]<extra></extra>' },
+    { x: Ks, y: theory, mode: 'lines',
+      line: { width: 1.5, color: REFERENCE, dash: 'dash' }, hoverinfo: 'skip' },
+  ];
+
+  if (FBM_TYPE === 1 && DATA.Eeps) {
+    const Eeps = DATA.Eeps[idx];
+    let epsTheory;
+    if (anchor === null || !isFinite(Aval)) {
+      epsTheory = Ks.map(() => null);
+    } else {
+      const [K0, E0] = anchor;
+      const lvl = epsPure(H);
+      // provable bound: min{pure-eps memory level, inherited OU rate (anchored like the red line)}
+      epsTheory = Ks.map(k => {
+        const v = Math.min(lvl, E0 * Math.exp(-rate * (Math.sqrt(k) - Math.sqrt(K0))));
+        return v > 1e-300 ? v : null;
+      });
+    }
+    traces.push({ x: Ks, y: Eeps, mode: 'lines+markers',
+      line: { width: 2, color: EPS_COLOR }, marker: { size: 5, color: EPS_COLOR },
+      connectgaps: false,
+      hovertemplate: 'K = %{x}<br>ℰ<sup>ε</sup> = %{y:.3e}<extra></extra>' });
+    traces.push({ x: Ks, y: epsTheory, mode: 'lines',
+      line: { width: 1.5, color: EPS_COLOR, dash: 'dash' }, hoverinfo: 'skip' });
+  }
+
+  Plotly.react('plotK', traces, baseLayout, config);
+
+  document.getElementById('H-val').textContent = H.toFixed(1);
+  document.getElementById('H-display').textContent = H.toFixed(1);
+  document.getElementById('A-display').textContent     = isFinite(Aval) ? Aval.toFixed(3)        : '∞';
+  document.getElementById('slope-display').textContent = isFinite(Aval) ? (2*ALPHA/Aval).toFixed(3) : '0';
+  const eps0El = document.getElementById('eps0-display');
+  if (eps0El) {
+    const v = epsPure(H);
+    eps0El.textContent = v > 1e-12 ? v.toExponential(2) : '0 (exact)';
+  }
+}
+
+Plotly.newPlot('plotK', [{ x: [], y: [] }, { x: [], y: [] }], baseLayout, config);
+document.getElementById('H').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>

@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pendulum Timegrapher</title>
+<meta name="description" content="Hold a phone to a cuckoo or wall clock and read its rate, beat error and drift off a paper timegrapher trace. Runs entirely in the browser; nothing is uploaded or stored.">
+<link rel="canonical" href="https://rembert.daems.me/clock/">
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f7f4ea;
+    --plate: #fdfbf4;
+    --rule: #c3b9a2;
+    --ink: #1e2a33;
+    --ink-soft: #6a7883;
+    --blue: #24558c;
+    --ochre: #ab7a12;
+    --red: #a33227;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: var(--serif); min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .sheet { max-width: 480px; margin: 0 auto; padding: 16px 14px 34px; }
+
+  .flash {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--ink); opacity: 0;
+    transition: opacity .05s; pointer-events: none; z-index: 100;
+  }
+  .flash.on { opacity: .55; }
+
+  header { border-bottom: 1.5px solid var(--ink); padding-bottom: 6px; margin-bottom: 14px; }
+  header h1 {
+    font: 400 15px var(--serif); letter-spacing: 3.5px;
+    text-transform: uppercase; color: var(--ink);
+  }
+  header .sub { font: italic 12px var(--serif); color: var(--ink-soft); margin-top: 2px; }
+
+  /* the one setting on this sheet */
+  .plate {
+    display: flex; align-items: baseline; gap: 10px; width: 100%;
+    background: var(--plate); border: 1px solid var(--rule);
+    padding: 11px 13px; margin-bottom: 14px;
+    color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  }
+  .plate:active { background: #f2ecdd; }
+  .plate .cap { font: 11px var(--serif); letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); }
+  .plate .go { display: block; font: italic 11px var(--serif); color: var(--ink-soft); }
+  .plate .n { margin-left: auto; font: 400 25px var(--mono); letter-spacing: -.5px; }
+  .plate .u { font: 10px var(--serif); letter-spacing: 1.5px; color: var(--ink-soft); }
+
+  .panel { background: var(--plate); border: 1px solid var(--rule); padding: 9px 9px 7px; margin-bottom: 14px; }
+  .panel .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+  .panel .title { font: 11px var(--serif); letter-spacing: 2px; text-transform: uppercase; color: var(--ink-soft); }
+  .panel .note { font: italic 11px var(--serif); color: var(--ink-soft); margin-top: 5px; }
+
+  .scale { display: flex; gap: 4px; }
+  .scale button {
+    font: 10px var(--mono); letter-spacing: .5px; padding: 4px 7px;
+    border: 1px solid var(--rule); background: transparent; color: var(--ink-soft); cursor: pointer;
+  }
+  .scale button.on { background: var(--ink); border-color: var(--ink); color: var(--plate); }
+
+  .frame { position: relative; width: 100%; background: #fffdf7; border: 1px solid var(--rule); }
+  .frame.beat { aspect-ratio: 1.75 / 1; }
+  .frame.dist { height: 172px; }
+  .frame.env { height: 108px; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .status { font: italic 12px var(--serif); color: var(--ink-soft); text-align: center; min-height: 17px; margin: 0 0 13px; }
+  .status.warn { color: var(--red); font-style: normal; }
+
+  button { font-family: inherit; cursor: pointer; }
+  .stamp {
+    display: block; width: 100%; padding: 13px; background: transparent;
+    border: 1.5px solid var(--ink); color: var(--ink);
+    font: 13px var(--serif); letter-spacing: 3px; text-transform: uppercase;
+  }
+  .stamp:active { background: var(--ink); color: var(--plate); }
+  .foot { font: italic 12px/1.65 var(--serif); color: var(--ink-soft); margin-top: 15px; }
+
+  /* calibration sheet */
+  .head-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px solid var(--ink); padding-bottom: 6px; margin-bottom: 14px; }
+  .head-row h1 { font: 400 15px var(--serif); letter-spacing: 3.5px; text-transform: uppercase; }
+  .back { background: none; border: 0; color: var(--ink-soft); font: italic 13px var(--serif); }
+  .est { font: 400 21px var(--mono); margin: 9px 0 1px; }
+  .est .u { font: 10px var(--serif); letter-spacing: 1.5px; color: var(--ink-soft); }
+  .sub-est { font: italic 12px var(--serif); color: var(--ink-soft); }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 13px; }
+  .row .name { font: 11px var(--serif); letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-soft); min-width: 84px; }
+  input[type=range] { flex: 1; accent-color: var(--ink); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .presets button {
+    background: transparent; border: 1px solid var(--rule); color: var(--ink);
+    padding: 8px 11px; font: 12px var(--mono);
+  }
+  .presets button.on { background: var(--ink); border-color: var(--ink); color: var(--plate); }
+  input[type=number] {
+    width: 100%; background: #fffdf7; color: var(--ink);
+    border: 1px solid var(--rule); padding: 10px;
+    font: 16px var(--mono); text-align: center; margin-top: 9px;
+    -moz-appearance: textfield;
+  }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number]:focus { outline: none; border-color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="flash" id="flash"></div>
+<div class="sheet">
+
+<!-- ===== the instrument ===== -->
+<section id="mainView">
+  <header>
+    <h1>Pendulum Timegrapher</h1>
+    <div class="sub">cuckoo &amp; wall clock, by ear</div>
+  </header>
+
+  <button class="plate" id="bphHead">
+    <span>
+      <span class="cap">Expected beat</span>
+      <span class="go">tap to calibrate</span>
+    </span>
+    <span class="n" id="bphValue">3600</span>
+    <span class="u">bph</span>
+  </button>
+
+  <div class="panel">
+    <div class="head">
+      <span class="title">Rate</span>
+      <span class="scale" id="scaleBtns"></span>
+    </div>
+    <div class="frame beat"><canvas id="beatCanvas"></canvas></div>
+    <p class="note" id="gridNote"></p>
+  </div>
+
+  <div class="panel">
+    <div class="head"><span class="title">Beat error &amp; listening</span></div>
+    <div class="frame dist"><canvas id="distCanvas"></canvas></div>
+  </div>
+
+  <div class="status" id="status">starting…</div>
+  <button class="stamp" id="resetBtn">Reset</button>
+  <p class="foot">Phone close to the mechanism, case level. The tape accumulates how far the
+    clock has wandered from a perfect beat, so its <em>slope</em> is the rate: flat is on time,
+    and the dashed guides say what a given angle is worth. One beat carries all the listening
+    noise and the slope of a thousand carries almost none, so the longer it runs the finer you
+    can read it — and a bend in the trace is the rate itself changing. The plate below takes
+    the beats apart instead of adding them up: the gap between the blue and amber curves is
+    the beat error, which you close by tilting the case until they merge, and how narrow the
+    curves are is how cleanly the strikes are being heard. Open rings on the tape are beats
+    that went unheard and red marks along its foot are sounds that were not beats; neither is
+    allowed into the trace or the curves.</p>
+</section>
+
+<!-- ===== calibration sheet ===== -->
+<section id="calView" hidden>
+  <div class="head-row">
+    <h1>Calibrate</h1>
+    <button class="back" id="calCancel">back</button>
+  </div>
+
+  <div class="panel">
+    <div class="head"><span class="title">Listening</span></div>
+    <div class="frame env"><canvas id="envCanvas"></canvas></div>
+    <div class="est" id="calEst">—<span class="u"> bph</span></div>
+    <div class="sub-est" id="calSub">waiting for ticks…</div>
+    <div class="row">
+      <span class="name">Sensitivity</span>
+      <input type="range" id="sens" min="0" max="100" step="5">
+    </div>
+    <p class="note">The dashed rule is the detection threshold: raise the sensitivity until
+      every strike crosses it, lower it if the room does.</p>
+  </div>
+
+  <div class="panel">
+    <div class="head"><span class="title">Set the true value</span></div>
+    <div class="presets" id="presets"></div>
+    <input type="number" id="bphInput" min="600" max="20000" step="1" inputmode="numeric">
+    <p class="note">Estimated from the median interval, so a missed or doubled strike does
+      not drag it. The real value is almost always a round one.</p>
+  </div>
+
+  <button class="stamp" id="calSet">Set</button>
+</section>
+
+</div>
+<script>
+(function () {
+  'use strict';
+
+  const PRESETS = [1800, 2400, 3600, 4800, 5400, 7200, 9600];
+  const SCALES = [10, 100, 1000];        // ± s/day of rate: the tape's full-height slope
+  const SERIF = '"Iowan Old Style", Palatino, Georgia, serif';
+  const MONO = 'ui-monospace, Menlo, monospace';
+  const INK = '#1e2a33', SOFT = '#6a7883', GRID = '#d9e0e2', GRIDMAJ = '#bcc7cc';
+  const BLUE = '#24558c', OCHRE = '#ab7a12', RED = '#a33227';
+  const $ = (id) => document.getElementById(id);
+  const flash = $('flash'), status = $('status');
+
+  // ---- persisted settings ----
+  const load = (key, def, ok) => {
+    try { const v = +localStorage.getItem(key); return ok(v) ? v : def; } catch (_) { return def; }
+  };
+  const save = (key, v) => { try { localStorage.setItem(key, v); } catch (_) {} };
+  let bph = load('clock.bph', 3600, (v) => v >= 600 && v <= 20000);
+  let sens = load('clock.sens', 50, (v) => v >= 0 && v <= 100);
+  let R = load('clock.scale', 100, (v) => SCALES.indexOf(v) >= 0);
+  const beatMs = () => 3600000 / bph;
+
+  // Everything is measured in milliseconds per beat and shown in seconds per
+  // day, which is the only figure that means anything about a clock: a beat
+  // 5 ms long on a 1000 ms swing is 0.5% out, and 0.5% of a day is 7.2 minutes.
+  // The relation is hyperbolic rather than linear, so the plates are ruled in
+  // s/day and the millisecond behind it is warped, not the other way round —
+  // that way one square is worth the same everywhere on the paper.
+  const rateOf = (dev) => -86400 * dev / (beatMs() + dev);   // + gains, − loses
+  const devOf = (rate) => -beatMs() * rate / (86400 + rate);
+
+  // ---- measurement state ----
+  let samples = [];          // {el, cum} per beat; p = tick/tock, bad = a beat we never heard
+  let firstTick = 0, lastTick = 0, beats = 0, stray = 0;
+  const MAX_SAMPLES = 20000;
+  const push = (s) => { samples.push(s); if (samples.length > MAX_SAMPLES) samples.shift(); };
+  let calTicks = [];
+  let view = 'main';
+
+  // ---- audio ----
+  let ac = null, srcNode = null, procNode = null, sinkNode = null, stream = null;
+  let sampleRate = 48000, noiseFloor = 0.0005, warmUntil = 0, lastDetect = 0;
+
+  const COLS = 600, COLS_PER = 6;
+  const envV = new Float32Array(COLS), envTick = new Uint8Array(COLS);
+  let envHead = 0, envFill = 0, envSub = 0, envThr = 0;
+
+  async function startAudio() {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    await ac.resume();
+    if (ac.state !== 'running') throw new Error('audio suspended');
+    sampleRate = ac.sampleRate;
+    srcNode = ac.createMediaStreamSource(stream);
+    // 256 frames = 5.3 ms at 48 kHz. ScriptProcessor is deprecated but stays
+    // the most reliable sample-access path on the Android phones used here.
+    procNode = ac.createScriptProcessor(256, 1, 1);
+    procNode.onaudioprocess = onBuffer;
+    // pulled only when it reaches the destination; a muted gain keeps the mic
+    // from ever reaching the speaker
+    sinkNode = ac.createGain();
+    sinkNode.gain.value = 0;
+    srcNode.connect(procNode).connect(sinkNode).connect(ac.destination);
+  }
+
+  function onBuffer(e) {
+    const input = e.inputBuffer.getChannelData(0);
+
+    // Escapement sounds are very short: the largest sample-to-sample change,
+    // not the raw peak, which suppresses room rumble and sustained noise.
+    let transient = 0, at = 0;
+    for (let i = 1; i < input.length; i++) {
+      const d = Math.abs(input[i] - input[i - 1]);
+      if (d > transient) { transient = d; at = i; }
+    }
+
+    if (transient < noiseFloor * 3) noiseFloor = noiseFloor * 0.985 + transient * 0.015;
+    const threshold = Math.max(0.0008, noiseFloor * (16 - sens * 0.12));
+    envThr = threshold;
+
+    const t = e.playbackTime * 1000 + (at / sampleRate) * 1000;
+    if (!warmUntil) warmUntil = t + 900;
+    const gap = view === 'cal' ? 150 : Math.max(120, beatMs() * 0.4);
+    let fired = false;
+    if (t >= warmUntil && transient > threshold && t - lastDetect > gap) {
+      lastDetect = t; fired = true; onTick(t);
+    }
+    pushEnv(transient, fired);
+  }
+
+  function pushEnv(v, fired) {
+    if (v > envV[envHead]) envV[envHead] = v;
+    if (fired) envTick[envHead] = 1;
+    if (++envSub >= COLS_PER) {
+      envSub = 0;
+      envHead = (envHead + 1) % COLS;
+      if (envFill < COLS) envFill++;
+      envV[envHead] = 0; envTick[envHead] = 0;
+    }
+  }
+  const clearEnv = () => {
+    envV.fill(0); envTick.fill(0);
+    envHead = envFill = envSub = 0;
+  };
+
+  // ---- ticks ----
+  function onTick(t) {
+    flash.classList.add('on');
+    setTimeout(() => flash.classList.remove('on'), 60);
+    if (view === 'cal') { calTicks.push(t); schedule(); return; }
+
+    const T = beatMs();
+    if (!firstTick) { firstTick = lastTick = t; beats = 0; schedule(); return; }
+
+    const dt = t - lastTick;
+    const k = Math.round(dt / T);
+    const whole = k >= 1 && k <= 3 && Math.abs(dt - k * T) <= 0.25 * T;
+
+    // Nothing is hidden: a sound that is not a beat is still marked, on the time
+    // axis where it happened. It just never feeds the trace or the curves — the
+    // eye judges it, not an average.
+    if (!whole) {
+      stray++;
+      push({ stray: true, el: t - firstTick });
+      schedule();
+      return;                                      // not a beat, so not an anchor either
+    }
+
+    beats += k;                                    // a beat we failed to hear still happened
+    lastTick = t;
+    // Accumulated phase against a perfect beat. This telescopes — it is just
+    // (elapsed − beats × T) — so a point carries one strike's worth of timing
+    // noise rather than a growing random walk, and the slope of the whole trace
+    // is far better determined than any single interval.
+    push({
+      dev: dt - T, p: beats % 2, j: Math.random(), bad: k !== 1,
+      // Sign is the clock's error, not the interval's: each beat advances the
+      // hands by T, so long beats mean the hands fall behind the real elapsed
+      // time. Positive is gaining, and gaining is up.
+      el: t - firstTick, cum: beats * T - (t - firstTick),
+    });
+    schedule();
+  }
+
+  function resetData() {
+    samples = []; calTicks = [];
+    firstTick = lastTick = 0; beats = 0; stray = 0;
+    clearEnv();
+    schedule();
+  }
+  $('resetBtn').addEventListener('click', resetData);
+
+  const median = (a) => {
+    if (!a.length) return 0;
+    const s = Array.prototype.slice.call(a).sort((x, y) => x - y);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+
+  // clean beats only, split by which half of the swing they came from
+  function split() {
+    const tick = [], tock = [];
+    for (const s of samples) if (!s.bad && !s.stray) (s.p ? tock : tick).push(s.dev);
+    return { tick, tock, n: tick.length + tock.length };
+  }
+
+  function fit(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const W = Math.max(1, rect.width), H = Math.max(1, rect.height);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const g = canvas.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    return { g, W, H };
+  }
+
+  // ruled graph paper: minor divisions, every fifth one heavier
+  function rule(g, W, H, cols, rows) {
+    g.lineWidth = 1;
+    for (let i = 0; i <= cols; i++) {
+      const x = Math.round((i / cols) * W) + .5;
+      g.strokeStyle = i % 5 ? GRID : GRIDMAJ;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    }
+    for (let i = 0; i <= rows; i++) {
+      const y = Math.round((i / rows) * H) + .5;
+      g.strokeStyle = i % 5 ? GRID : GRIDMAJ;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    }
+  }
+
+
+  // The tape: accumulated phase against a perfect beat, over the whole run. A
+  // timegrapher's reading is the SLOPE of this, not the height of any one beat —
+  // which is the point, because one beat carries all the detection noise and the
+  // slope of a thousand of them carries almost none.
+  function drawBeat() {
+    const { g, W, H } = fit($('beatCanvas'));
+    const mid = Math.round(H / 2) + .5, reach = H / 2 - 3;
+    rule(g, W, H, 24, 20);
+
+    const span = firstTick ? lastTick - firstTick : 0;
+    // Full height over the full width is exactly R s/day, whatever the run
+    // length, so the trace's angle means the same thing from one minute to the
+    // next and the guides below are the reference for it.
+    const full = R * span / 86400;                   // ms of drift at full scale
+    const x = (el) => (span > 0 ? el / span : 0) * W;
+    const y = (cum) => mid - (full > 0 ? cum / full : 0) * reach;
+
+    g.strokeStyle = SOFT; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid); g.stroke();
+
+    // the two reference slopes, corner to corner
+    g.setLineDash([2, 4]); g.strokeStyle = 'rgba(106,120,131,.7)'; g.lineWidth = 1;
+    for (const dir of [-1, 1]) {
+      g.beginPath(); g.moveTo(0, mid); g.lineTo(W, mid - dir * reach); g.stroke();
+    }
+    g.setLineDash([]);
+
+    const dots = samples.filter((s) => s.cum !== undefined);
+    const r = dots.length > 3000 ? 1.4 : dots.length > 900 ? 1.9 : 2.3;
+    for (const s of dots) {
+      const cx = x(s.el), cy = y(s.cum);
+      if (s.bad) {                                   // a beat we never heard
+        g.lineWidth = 1.3; g.strokeStyle = RED;
+        g.beginPath(); g.arc(cx, Math.max(4, Math.min(H - 4, cy)), 3.2, 0, Math.PI * 2); g.stroke();
+        continue;
+      }
+      if (cy < 2 || cy > H - 2) {                    // off the paper: pinned to the rail
+        const up = cy < 2;
+        g.fillStyle = s.p ? OCHRE : BLUE;
+        g.beginPath();
+        g.moveTo(cx, up ? 2 : H - 2);
+        g.lineTo(cx - 3.4, up ? 8 : H - 8);
+        g.lineTo(cx + 3.4, up ? 8 : H - 8);
+        g.closePath(); g.fill();
+        continue;
+      }
+      g.fillStyle = s.p ? OCHRE : BLUE;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    }
+
+    // sounds that were not beats: marked on the time axis, off the trace
+    g.strokeStyle = RED; g.lineWidth = 1.2;
+    for (const s of samples) {
+      if (!s.stray) continue;
+      const cx = x(s.el);
+      g.beginPath(); g.moveTo(cx, H - 3); g.lineTo(cx, H - 10); g.stroke();
+    }
+
+    margins(g, W, H, true, R);
+  }
+
+  // The reading is a position against the ruling, not a number handed to you;
+  // these only say what the paper is worth.
+  function margins(g, W, H, vertical, range) {
+    g.font = '9px ' + MONO;
+    // knocked back out of the ruling so a mark can never bury the scale
+    const lab = (txt, x, yy, align, color) => {
+      const w = g.measureText(txt).width;
+      const lx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+      g.fillStyle = 'rgba(255,253,247,.88)';
+      g.fillRect(lx - 2, yy - 8, w + 4, 10);
+      g.textAlign = align; g.fillStyle = color;
+      g.fillText(txt, x, yy);
+    };
+    if (vertical) {
+      lab('+' + range, W - 4, 11, 'right', SOFT);   // where each guide lands
+      lab('−' + range, W - 4, H - 4, 'right', SOFT);
+      g.font = '8px ' + SERIF;
+      lab('s/day', W - 4, 21, 'right', SOFT);
+    } else {
+      lab('−' + range, 4, H - 4, 'left', SOFT);
+      lab('+' + range, W - 4, H - 4, 'right', SOFT);
+      g.font = '8px ' + SERIF;
+      lab(bph + ' bph', W / 2, H - 4, 'center', SOFT);
+    }
+  }
+
+
+  // ---- kernel density, drawn instead of bins ----
+
+  const quantile = (sorted, p) =>
+    sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))];
+  const iqrOf = (values) => {
+    const s = values.slice().sort((a, b) => a - b);
+    return quantile(s, 0.75) - quantile(s, 0.25);
+  };
+
+  // Silverman's robust rule of thumb. The plain standard deviation is the wrong
+  // scale here: the few strikes where the detector caught a later ring instead
+  // of the onset barely move the median, but they inflate sd, which widens the
+  // bandwidth, which smears out the very mode we are trying to read. An outlier
+  // should not shift the curve and it should not blur it either. The IQR
+  // ignores that tail by construction.
+  function bandwidth(values, floor) {
+    const n = values.length;
+    if (n < 2) return floor;
+    const mean = values.reduce((a, b) => a + b, 0) / n;
+    const sd = Math.sqrt(values.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+    const iqr = iqrOf(values);
+    const scale = iqr > 0 ? Math.min(sd, iqr / 1.349) : sd;
+    // The min() is what makes this robust; the constant is then the ordinary
+    // Gaussian-optimal 1.06 rather than Silverman's cautious 0.9. Undersmoothing
+    // is the worse failure here — it grows sampling noise into a second peak,
+    // and a spurious mode is exactly what this plate must not invent.
+    const bw = 1.06 * scale * Math.pow(n, -0.2);
+    // The floor is a *rendering* limit only, so the curve can never go finer
+    // than a pixel. Nothing else here depends on the display scale any more:
+    // changing the ± range changes what you see, not how much it is smoothed.
+    return bw > floor ? bw : floor;
+  }
+
+  // One shape for both series. Same escapement, same microphone, same detector,
+  // so tick and tock should differ by a shift — the beat error — and not by
+  // shape. Estimating from the pooled residuals doubles the sample the curve is
+  // built from, so it firms up in half the run and the two halves cannot
+  // disagree for no physical reason. Unless the data says otherwise: if one
+  // series really is far broader than the other, the prior is wrong for this
+  // clock and they are estimated separately after all.
+  function densities(tick, tock, floor) {
+    const mT = tick.length ? median(tick) : 0;
+    const mK = tock.length ? median(tock) : 0;
+    let apart = false;
+    if (tick.length >= 8 && tock.length >= 8) {
+      const a = iqrOf(tick), b = iqrOf(tock);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      apart = lo > 0 && hi / lo > 2;
+    }
+    if (apart) {
+      return { mT, mK, tickShape: shapeOf(tick, mT, floor), tockShape: shapeOf(tock, mK, floor) };
+    }
+    const pooled = [];
+    for (const v of tick) pooled.push(v - mT);
+    for (const v of tock) pooled.push(v - mK);
+    const shared = shapeOf(pooled, 0, floor);
+    return { mT, mK, tickShape: shared, tockShape: shared };
+  }
+
+  // Sample a unit-peak density once, on its own grid of residuals about `centre`,
+  // and hand back a reader that interpolates it at any offset.
+  function shapeOf(values, centre, floor) {
+    if (values.length < 2) return null;
+    const res = values.map((v) => v - centre);
+    const bw = bandwidth(res, floor);
+    let widest = 0;
+    for (const r of res) widest = Math.max(widest, Math.abs(r));
+    // The grid has to span every residual *and* resolve the kernel. A fixed
+    // point count only guarantees the first: one far-out beat stretches the
+    // span, and a narrow bandwidth can end up carried by two or three points.
+    // Six points per bandwidth, whatever the spread turns out to be.
+    const half = widest + 3 * bw;
+    const N = Math.min(8192, Math.max(129, Math.ceil((2 * half) / (bw / 6)) + 1));
+    const step = (2 * half) / (N - 1);
+    const grid = new Float64Array(N);
+    const span = Math.ceil((3 * bw) / step);
+    for (const r of res) {
+      const c = (r + half) / step;
+      const lo = Math.max(0, Math.floor(c) - span), hi = Math.min(N - 1, Math.ceil(c) + span);
+      for (let i = lo; i <= hi; i++) {
+        const d = (i * step - half - r) / bw;
+        grid[i] += Math.exp(-0.5 * d * d);
+      }
+    }
+    let peak = 0;
+    for (let i = 0; i < N; i++) peak = Math.max(peak, grid[i]);
+    if (peak > 0) for (let i = 0; i < N; i++) grid[i] /= peak;
+    return (x) => {
+      const c = (x + half) / step;
+      if (c <= 0 || c >= N - 1) return 0;
+      const i = Math.floor(c), f = c - i;
+      return grid[i] * (1 - f) + grid[i + 1] * f;
+    };
+  }
+
+  // Rounded up to the next 1, 2 or 5, so the plate settles on a scale early in
+  // a run and then stops shifting about.
+  const stepUp = (v) => {
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(10, v))));
+    for (const m of [1, 2, 5]) if (m * p >= v) return m * p;
+    return 10 * p;
+  };
+
+  // The tape owns the rate — its slope is some sixty times better determined
+  // than this plate's centre, so this is not a second opinion on it. What it
+  // answers is what the tape cannot: how far apart tick and tock are, which on
+  // the tape is a fixed few-millisecond gap that fades as the run lengthens,
+  // and how cleanly the strikes are being heard, which the tape shows only as
+  // vague fuzz. Both readings are comparisons, so the plate frames its own
+  // spread rather than borrowing the tape's slope scale — but stays centred on
+  // the set beat, so a badly wrong BPH still shows as both curves sitting off
+  // the centre rule.
+  function distRange(tick, tock) {
+    const mt = tick.length ? median(tick) : 0, mk = tock.length ? median(tock) : 0;
+    // Spread *within* a mode. Pooling the two raw series instead would measure
+    // the gap between them — the beat error — and frame the plate to that, which
+    // leaves the curves themselves as two thin spikes in the middle.
+    const res = [];
+    for (const v of tick) res.push(v - mt);
+    for (const v of tock) res.push(v - mk);
+    if (res.length < 4) return 1000;
+    const off = Math.max(Math.abs(rateOf(mt)), Math.abs(rateOf(mk)));
+    return stepUp(off + 3 * (86400 * iqrOf(res) / beatMs()));
+  }
+
+  function drawDist() {
+    const { g, W, H } = fit($('distCanvas'));
+    const stripH = 34, base = H - 16 - stripH;        // curves above, marks below
+    rule(g, W, H, 20, 16);                            // 20 across: one square = R/10
+
+    const { tick, tock } = split();
+    const R = distRange(tick, tock);                  // this plate's own framing
+    const x = (rate) => ((rate + R) / (2 * R)) * W;   // gaining to the right
+    const zero = Math.round(x(0)) + .5;
+    g.strokeStyle = SOFT; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(zero, 0); g.lineTo(zero, H - 14); g.stroke();
+    g.strokeStyle = GRIDMAJ;
+    g.beginPath(); g.moveTo(0, base + .5); g.lineTo(W, base + .5); g.stroke();
+
+    // One point per pixel. The shape is precomputed and only read back here, so
+    // this costs nothing, and on the wide ranges a sharp peak would otherwise be
+    // drawn from two or three points and come out as a jagged tent.
+    const GRIDN = Math.max(64, Math.round(W));
+    // the bandwidth floor is one and a bit pixels, expressed back in ms
+    const d = densities(tick, tock, Math.abs(devOf(1.2 * (2 * R) / W)));
+    const tallest = Math.max(tick.length, tock.length, 1);
+
+    // Each curve is the shape read at its own centre, scaled by how many beats
+    // are actually in it, so an under-detected series draws visibly shorter.
+    const curve = (shape, centre, count, ink, fillInk) => {
+      if (!shape || !count) return;
+      g.beginPath();
+      for (let i = 0; i < GRIDN; i++) {
+        const px = (i / (GRIDN - 1)) * W;
+        const dev = devOf(-R + (i / (GRIDN - 1)) * 2 * R);   // paper is ruled in s/day
+        const py = base - shape(dev - centre) * (count / tallest) * (base - 6);
+        i ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.strokeStyle = ink; g.lineWidth = 1.6; g.stroke();
+      g.lineTo(W, base); g.lineTo(0, base); g.closePath();
+      g.fillStyle = fillInk; g.fill();
+    };
+    curve(d.tickShape, d.mT, tick.length, BLUE, 'rgba(36,85,140,.13)');
+    curve(d.tockShape, d.mK, tock.length, OCHRE, 'rgba(171,122,18,.15)');
+
+    // every beat at its true position, spread vertically only to stop overlap
+    for (const s of samples) {
+      if (s.bad) continue;
+      const rate = rateOf(s.dev);
+      if (Math.abs(rate) > R) continue;
+      g.fillStyle = s.p ? 'rgba(171,122,18,.5)' : 'rgba(36,85,140,.45)';
+      g.beginPath();
+      g.arc(x(rate), base + 5 + s.j * (stripH - 8), 1.7, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // ink that fell beyond the paper still gets announced, as a wedge on the rail
+    let loN = 0, hiN = 0;
+    for (const s of samples) if (!s.bad) {
+      const rate = rateOf(s.dev);
+      if (rate < -R) loN++; else if (rate > R) hiN++;
+    }
+    const wedge = (side, n) => {
+      if (!n) return;
+      const px = side < 0 ? 2 : W - 2;
+      g.fillStyle = RED;
+      g.beginPath();
+      g.moveTo(px, base - 3); g.lineTo(px - side * 7, base - 9); g.lineTo(px - side * 7, base + 1);
+      g.closePath(); g.fill();
+    };
+    wedge(-1, loN); wedge(1, hiN);
+
+    margins(g, W, H, false, R);
+  }
+
+  function drawEnv() {
+    const { g, W, H } = fit($('envCanvas'));
+    rule(g, W, H, 24, 8);
+    const base = H - 2;
+    const cols = Math.min(envFill, Math.floor(W));
+    // Measured against the threshold on a log scale: a strike is three decades
+    // above room tone, so linear height would flatten the floor into a slab.
+    const h = (v) => {
+      if (!(v > 0) || !(envThr > 0)) return 0;
+      const rel = (Math.log10(v / envThr) + 1.5) / 3;      // threshold sits at half height
+      return Math.max(0, Math.min(H - 5, rel * (H - 8)));
+    };
+
+    // strikes the detector accepted, as stems under everything else
+    g.strokeStyle = 'rgba(36,85,140,.75)'; g.lineWidth = 1.4;
+    for (let i = 0; i < cols; i++) {
+      const idx = (envHead - cols + i + COLS * 2) % COLS;
+      if (!envTick[idx]) continue;
+      const px = W - cols + i + .5;
+      g.beginPath(); g.moveTo(px, 2); g.lineTo(px, base); g.stroke();
+    }
+
+    g.strokeStyle = SOFT; g.setLineDash([3, 3]); g.lineWidth = 1;
+    const ty = Math.round(base - h(envThr)) + .5;
+    g.beginPath(); g.moveTo(0, ty); g.lineTo(W, ty); g.stroke();
+    g.setLineDash([]);
+
+    // the level itself as a single traced line: a bar per column just fills in
+    // as a solid block once the room tone is steady
+    g.strokeStyle = INK; g.lineWidth = 1;
+    g.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const idx = (envHead - cols + i + COLS * 2) % COLS;
+      const px = W - cols + i + .5;
+      const py = base - h(envV[idx]);
+      i ? g.lineTo(px, py) : g.moveTo(px, py);
+    }
+    g.stroke();
+  }
+
+  // ---- calibration ----
+  function calEstimate() {
+    const iv = [];
+    for (let i = 1; i < calTicks.length; i++) {
+      const d = (calTicks[i] - calTicks[i - 1]) / 1000;
+      if (d >= 0.3 && d <= 2.5) iv.push(d);
+    }
+    if (iv.length < 3) return null;
+    // Median first, to throw out a doubled interval from a missed strike and any
+    // short echo. Then average what is left rather than taking a second median:
+    // beat error splits the intervals into two clusters, long and short, and a
+    // median lands *on* one of them, flipping between the two as beats arrive.
+    // The mean of the trimmed core sits properly between them.
+    const m0 = median(iv);
+    const core = iv.filter((d) => Math.abs(d - m0) < m0 * 0.2);
+    const m = core.length >= 3 ? core.reduce((a, b) => a + b, 0) / core.length : m0;
+    return { interval: m, bph: 3600 / m };
+  }
+
+  function renderCal() {
+    drawEnv();
+    const est = calEstimate();
+    $('calEst').innerHTML = (est ? Math.round(est.bph) : '—') + '<span class="u"> bph</span>';
+    $('calSub').textContent = est
+      ? 'median interval ' + est.interval.toFixed(3) + ' s'
+      : 'waiting for ticks…';
+    const near = est
+      ? PRESETS.slice().sort((a, b) => Math.abs(a - est.bph) - Math.abs(b - est.bph)).slice(0, 3).sort((a, b) => a - b)
+      : [3600, 4800, 7200];
+    const box = $('presets');
+    box.innerHTML = '';
+    const chosen = parseInt($('bphInput').value, 10);
+    near.forEach((v) => {
+      const b = document.createElement('button');
+      b.className = v === chosen ? 'on' : '';
+      b.textContent = v;
+      b.addEventListener('click', () => { $('bphInput').value = v; renderCal(); });
+      box.appendChild(b);
+    });
+  }
+
+  // ---- render on new data only ----
+  let pending = false;
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      if (view === 'cal') renderCal(); else render();
+    });
+  }
+
+  function render() {
+    drawBeat();
+    drawDist();
+    // The tape's reading is an angle, so what needs saying is what the two
+    // dashed guides mean, not what a square is worth.
+    $('gridNote').textContent = 'dashed guides · ±' + R + ' s/day · slope is the rate';
+    if (!ac) return;
+    if (stray >= 8 && !beats) {
+      status.className = 'status warn';
+      status.textContent = 'no beat near ' + bph + ' bph — tap the plate to calibrate';
+      return;
+    }
+    const secs = firstTick ? (lastTick - firstTick) / 1000 : 0;
+    const mm = Math.floor(secs / 60), ss = Math.floor(secs % 60);
+    status.className = 'status';
+    status.textContent = 'listening · ' + mm + ':' + String(ss).padStart(2, '0');
+  }
+
+  // ---- scale presets ----
+  function renderScale() {
+    const box = $('scaleBtns');
+    box.innerHTML = '';
+    SCALES.forEach((v) => {
+      const b = document.createElement('button');
+      b.className = v === R ? 'on' : '';
+      b.textContent = v >= 1000 ? '±' + (v / 1000) + 'k' : '±' + v;
+      b.addEventListener('click', () => { R = v; save('clock.scale', R); renderScale(); schedule(); });
+      box.appendChild(b);
+    });
+  }
+
+  // ---- views ----
+  function setView(next) {
+    view = next;
+    $('mainView').hidden = next !== 'main';
+    $('calView').hidden = next !== 'cal';
+    lastDetect = 0;
+    if (next === 'cal') {
+      calTicks = []; clearEnv();
+      $('bphInput').value = bph;
+      $('sens').value = sens;
+    }
+    schedule();
+  }
+
+  $('bphHead').addEventListener('click', () => setView('cal'));
+  $('calCancel').addEventListener('click', () => setView('main'));
+  $('sens').addEventListener('input', (e) => { sens = +e.target.value; save('clock.sens', sens); });
+  $('bphInput').addEventListener('input', renderCal);
+  $('calSet').addEventListener('click', () => {
+    const v = parseInt($('bphInput').value, 10);
+    if (!(v >= 600 && v <= 20000)) { $('bphInput').focus(); return; }
+    bph = v; save('clock.bph', bph);
+    $('bphValue').textContent = bph;
+    resetData();                  // old deviations were measured against the old beat
+    setView('main');
+  });
+
+  // ---- boot: listens on load ----
+  $('bphValue').textContent = bph;
+  renderScale();
+  window.addEventListener('resize', schedule);
+  schedule();
+
+  async function boot() {
+    try { await startAudio(); schedule(); }
+    catch (err) {
+      status.className = 'status warn';
+      status.textContent = 'tap anywhere to start listening';
+      const retry = async () => {
+        document.removeEventListener('pointerdown', retry);
+        status.className = 'status'; status.textContent = 'starting…';
+        try { await startAudio(); } catch (e2) {
+          status.className = 'status warn';
+          status.textContent = 'microphone unavailable: ' + e2.message;
+          return;
+        }
+        schedule();
+      };
+      document.addEventListener('pointerdown', retry);
+    }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

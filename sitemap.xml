@@ -1,131 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://rdaems.github.io/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/</loc>
+    <lastmod>2026-11-15</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/writing/keycld</loc>
+    <lastmod>2026-06-18</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/2020/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/writing/posture-coach</loc>
+    <lastmod>2026-06-18</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/2021/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/fbm-zoom/</loc>
+    <lastmod>2026-07-07</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/2021/posture-coach/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/prime-spiral/</loc>
+    <lastmod>2026-08-06</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/2022/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/presentation/</loc>
+    <lastmod>2026-06-18</lastmod>
   </url>
   <url>
-    <loc>https://rdaems.github.io/blog/2024/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/blog/2024/ma-fbm/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/blog/2025/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/blog/tag/research/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/blog/tag/side-project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/cv/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/keycld/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/news/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/news/announcement_1/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/news/announcement_2/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/news/announcement_3/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/phd/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/1_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/2_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/3_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/4_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/5_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/6_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/7_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/8_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/projects/9_project/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/publications/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/repositories/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/sitting-posture-coach/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/teaching/</loc>
-    <lastmod>2026-09-01</lastmod>
-  </url>
-  <url>
-    <loc>https://rdaems.github.io/unsupervised-orientation/</loc>
-    <lastmod>2026-09-01</lastmod>
+    <loc>https://rembert.daems.me/sitting-posture-coach/</loc>
+    <lastmod>2025-03-31</lastmod>
   </url>
 </urlset>

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <title>MA-fBM Type I · convergence rate</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body);"></script>
+  <style>
+    :root {
+      --bg:        #fafafa;
+      --card:      #ffffff;
+      --border:    #e5e7eb;
+      --text:      #1f2937;
+      --muted:     #6b7280;
+      --accent:    #3b6fc1;
+      --reference: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1.5rem 3rem;
+      line-height: 1.5;
+    }
+    main { max-width: 920px; margin: 0 auto; }
+
+    .nav { display: inline-flex; background: #f3f4f6; border: 1px solid var(--border); border-radius: 7px; padding: 2px; margin: 0 0 1rem; }
+    .nav a { padding: .3rem .9rem; font-size: .85rem; color: var(--muted); text-decoration: none; border-radius: 5px; transition: background .12s, color .12s; }
+    .nav a.active { background: white; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .nav a:hover:not(.active) { color: var(--text); }
+
+    h1 { font-size: 1rem; font-weight: 500; letter-spacing: .01em; color: var(--muted); margin: 0 0 1.5rem; }
+    h1 strong { color: var(--text); font-weight: 600; }
+    h2 { font-size: .95rem; font-weight: 600; margin: 0 0 .5rem; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+
+    .predicted-note { font-size: .85rem; color: var(--muted); padding: .25rem 0; line-height: 1.6; }
+    .predicted-note code { font-size: .85rem; color: var(--text); }
+
+    .plot-card { padding: 0.75rem 1.25rem 1rem; }
+    .plot-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .25rem 0 .25rem; }
+    .plot-title { font-size: .95rem; font-weight: 600; }
+    .plot-controls { display: grid; grid-template-columns: max-content 14rem 3rem; gap: .55rem .75rem; align-items: center; }
+    .plot-controls label { color: var(--muted); font-size: .9rem; }
+    .plot-controls .val { font-variant-numeric: tabular-nums; text-align: right; font-size: .9rem; }
+    input[type=range] { accent-color: var(--accent); width: 100%; }
+
+    .plot { width: 100%; height: 380px; }
+    .legend-row { display: flex; gap: 1.25rem; font-size: .82rem; color: var(--muted); padding: .25rem .5rem 0; flex-wrap: wrap; }
+    .legend-row .swatch { display: inline-block; width: 1.5rem; height: 2px; vertical-align: middle; margin-right: .3rem; }
+    .legend-row .swatch.dash { border-top: 2px dashed var(--reference); height: 0; background: none; }
+    .legend-row .swatch.solid { background: var(--accent); }
+
+    .math p { margin: .5rem 0; }
+    .math .proof-sketch { font-size: .9rem; color: var(--text); background: #f8fafc; border-left: 3px solid var(--accent); padding: .6rem .85rem; margin: .9rem 0; border-radius: 0 6px 6px 0; }
+    .math .numerics { font-size: .9rem; color: var(--text); padding-top: .25rem; border-top: 1px solid var(--border); margin-top: 1rem; }
+    .math .numerics .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  </style>
+</head>
+<body>
+<main>
+  <nav class="nav">
+    <a href="type_I"  class="active">Type I</a>
+    <a href="type_II" class="">Type II</a>
+  </nav>
+
+  <h1>L²-optimal MA-fBM approximation error  ·  <strong>Type I</strong>  ·  T = 1</h1>
+
+  <section class="card">
+    <div class="predicted-note">γ endpoints scale per-point as <code>exp(±π√K / ((1 − H or H)·A(H)))</code>, with A<sup>(I)</sup>(H) = √(1/H + 1/(1 − H)) — same formula for all H ∈ (0, 1), since the history term from the stationary initial condition dominates the head in both regimes. The constant π comes from the log-trapezoid (sinc) comparison weights and supersedes the Bayer–Breneis α = 1.06418. <strong>Green:</strong> the ε-augmented approximation on the same grids — solid empirical, dashed the bound \(\min\{\mathcal{E}^{\varepsilon}(0,H),\ E_0\,e^{-(2\pi/A^{(I)})(\sqrt K - \sqrt{K_0})}\}\). The ε-term improves the prefactor and the H → 1 limit (exact at H = 1), not the fixed-H rate constant. See proofs below.</div>
+  </section>
+
+  <section class="card plot-card">
+    <div class="plot-header">
+      <span class="plot-title">Error vs K</span>
+      <div class="plot-controls">
+        <label for="H">H</label>
+        <input id="H" type="range" min="0" max="9" step="1" value="2">
+        <span class="val" id="H-val">0.3</span>
+      </div>
+    </div>
+    <div id="plotK" class="plot"></div>
+    <div class="legend-row">
+      <span><span class="swatch solid"></span>empirical: \(\mathcal{E}^{(I)}(\omega^*)\)</span>
+      <span><span class="swatch dash"></span>predicted rate: \(E_0\cdot\exp(-(2\pi/A^{(I)})(\sqrt K - \sqrt{K_0}))\)</span>
+      <span><span class="swatch" style="background:#0e7a4f"></span>ε-augmented: \(\mathcal{E}^{\varepsilon}(\omega^*)\)</span>
+      <span><span class="swatch" style="border-top:2px dashed #0e7a4f;height:0;background:none"></span>ε bound: \(\min\{\mathcal{E}^{\varepsilon}(0,H),\ E_0\cdot\exp(-(2\pi/A^{(I)})(\sqrt K - \sqrt{K_0}))\}\)</span>
+    </div>
+  </section>
+
+  <section class="card math">
+    <h2>Type I convergence rate</h2>
+    <p>
+      Let \(\omega^*\) minimize the time-integrated MSE \(I(\omega) = \int_0^T \mathbb{E}\!\left[\,(B^H_t - \hat B^H_t)^2\right] dt\) on geometric nodes \(\gamma_k = \gamma_{\min}^{1-z_k}\,\gamma_{\max}^{z_k}\), \(z_k = (k-1)/(K-1)\), \(k=1,\dots,K\). With endpoints scaled per-point as
+    </p>
+    \[
+      \gamma_{\min} \asymp \exp\!\Big(\!-\frac{\pi\sqrt K}{(d - H)\,A^{(I)}}\Big), \qquad
+      \gamma_{\max} \asymp \exp\!\Big(\!+\frac{\pi\sqrt K}{H\,A^{(I)}}\Big),
+    \]
+    <p>where \(\pi\) is the Mellin-strip constant of the log-trapezoid comparison (McLean 2018; it supersedes Bayer & Breneis&rsquo;s block-Gauss \(\alpha = 1.06418\)) and</p>
+    \[ A^{(I)}(H) = \sqrt{\frac{1}{H} + \frac{1}{1 - H}}, \qquad \text{(}d = 1\text{ throughout, all } H \in (0, 1)\text{)} \]
+    <p>the error obeys</p>
+    \[
+      \mathcal{E}^{(I)}(\omega^*) \;\le\; C(H, T)\,\exp\!\Big(\!-\frac{2\pi}{A^{(I)}}\sqrt K\Big).
+    \]
+    <p>
+      Convention: the Mandelbrot–Van Ness kernel is normalized as \(G(u) = V_H^{-1/2}\,u^{H-1/2}/\Gamma(H+\tfrac12)\) with \(V_H = \Gamma(2-2H)\,\operatorname{sinc}(H-\tfrac12)/(2H)\), so that Type I satisfies \(\operatorname{Var}(B^H_t) = t^{2H}\) (manuscript convention). The thesis and <code>sde.markov_approximation</code> use the unnormalized kernel instead; \(\mathcal{E}(\omega^*)\) is invariant under the rescaling (weights scale by \(V_H^{-1/2}\), cost and normalizer by \(V_H^{-1}\)), so the curves above are identical in either convention. In the sketches below, \(c_H = V_H^{-1/2}\big/\big[\Gamma(H+\tfrac12)\,\Gamma(\tfrac12-H)\big]\).
+    </p>
+
+    <div class="proof-sketch">
+  <strong>Proof sketch (all H ∈ (0, 1)).</strong>
+  Same quasi-optimality argument as Type II: \(\omega^*\) minimizes \(I^{(I)}(\omega)\), so it suffices to exhibit good comparison weights on the geometric nodes. The Type I error functional gains a <em>history</em> term over the infinite past, from the stationary initial condition (thesis Eqs. 3.15, 3.18): \(\int_0^\infty [\Delta G(t+r) - \Delta G(r)]^2 dr\). The <em>difference</em> structure is essential — the undifferenced head plateaus (\(\Delta G_{\text{head}}(r) \to \frac{c_H}{1/2-H}\gamma_{\min}^{1/2-H}\)) so \(\int_0^{1/\gamma_{\min}}\Delta G(r)^2 dr \sim \gamma_{\min}^{-2H}\) <em>diverges</em>; no triangle-inequality bound works. The differenced integrand decays at large \(r\) as \(\sim t^2(H-1/2)^2 r^{2H-3}\) — same form for both \(H \lessgtr 1/2\) (kernel tail \(r^{H-3/2}\) throughout). Integrating \(r^{2H-3}\) over \([1/\gamma_{\min}, \infty)\) gives \(\gamma_{\min}^{2-2H}\), so
+  \[\text{head}_{I} \sim \gamma_{\min}^{2 - 2H}, \qquad \text{tail}_{I} \sim \gamma_{\max}^{-2H}.\]
+  For H &gt; 1/2 the [0, t] piece of the integral picks up an additional \(\gamma_{\min}^{5-2H}\) contribution (Type II's smooth-regime head), but since \(5 - 2H &gt; 2 - 2H\), it's strictly sub-dominant. Balancing head against tail yields a single uniform constant
+  \[A^{(I)}(H) = \sqrt{1/H + 1/(1 - H)}, \qquad \forall\, H \in (0, 1).\]
+  Same superpolynomial rate class as Type II, modestly slower constant since \(A^{(I)}(H) &gt; A^{(II)}(H)\) for all \(H\) (numerically check at \(H = 1/2\): \(A^{(I)} = 2\) vs \(A^{(II,&lt;)} = \sqrt{3}\) or \(A^{(II,&gt;)} = \sqrt{5/2}\)).
+</div>
+<div class="proof-sketch">
+  <strong>The differenced Mellin symbol (all steps unconditional).</strong> The head (\(\gamma_{\min}^{2-2H}\), via \(1-e^{-t\gamma}\le t\gamma\) and \(\gamma+\lambda\ge 2\sqrt{\gamma\lambda}\)) and the tail (\(\gamma_{\max}^{-2H}\)) are established directly. The <em>middle</em> needs a <em>differenced</em> discretization bound for \(e^{-r\gamma}-e^{-(t+r)\gamma}\): squaring the plain (undifferenced) trapezoid bound gives a non-integrable \(r^{-1+2H}\). Writing \(e^{-re^y}-e^{-(t+r)e^y} = \int_r^{r+t}e^y e^{-xe^y}dx\), the Fourier transform of the differenced integrand is \(\Gamma(1+\beta-2\pi i\xi)\int_r^{r+t}x^{-(1+\beta)+2\pi i\xi}dx\) — entire across the strip (the Γ pole cancels against the vanishing increment) — giving the two-branch bound \(\min\{t\,r^{-3/2+H},\,\text{const}\}\): squared, \(t^2r^{-3+2H}\) integrable at ∞, crossover at \(r\asymp t\), total \(\lesssim t^{2H}\) — i.e. <em>relative to</em> \(\mathrm{Var}\,B_H(t)\), uniformly. No per-block Peano kernels, no sign-change bookkeeping. The Type I theorem is unconditional with rate constant \(2\pi/A^{(I)}\); on π-scaled windows the empirical slope matches within ~2–3% (window_scan.py).
+</div>
+<div class="proof-sketch">
+  <strong>ε-augmentation: uniform in H, not faster in K.</strong>
+  The ε-augmented program (extra basis element \(\varepsilon\,t/T\), \(\varepsilon \overset{d}{=} B^H_T\)) contains the OU-only one (set \(\omega_\varepsilon = 0\)), so by the same quasi-optimality it <em>inherits</em> every Type I bound above. Dropping instead all OU modes and optimizing the scalar \(\omega_\varepsilon\) gives the K- and T-independent <em>memory bound</em>
+  \(\mathcal{E}^{\varepsilon}(K,H) \le \mathcal{E}^{\varepsilon}(0,H) = 1 - \tfrac{3(2H^2+5H+1)^2}{16(2H+1)(H+1)^2} \le \tfrac{2}{3}(1-H)\) for \(H \in [1/2, 1]\)
+  (the last inequality is equivalent to \((2H-1)(H-1) \le 0\); equality at both endpoints). Balancing the two branches yields \(\sup_{H\in[1/2,1]}\mathcal{E}^{\varepsilon} \lesssim (\log K)^2/K\), whereas OU-only has \(\sup_H \mathcal{E}^{(I)} = 1\) for every K (as H → 1, all \(b_k \propto V_H^{-1/2} \to 0\)). The fixed-H rate constant does <em>not</em> improve: \(\varepsilon t/T\) is non-adapted, and its \(L^2\)-distance to <em>every</em> adapted process (any OU combination) is at least \(f_H = \int_0^T (t/T)^2\,\mathrm{Var}(\varepsilon\,|\,\mathcal{F}_t)\,dt \propto V_H^{-1}\) — \(\mathrm{Var}(\varepsilon|\mathcal{F}_t) = v_t\) is exactly the pinning variance of the bridge construction — and this floor vanishes only as H → 1. Empirically the ε/OU error ratio rises toward 1 with K at every fixed H, and grids re-balanced for any hypothetically improved head exponent are strictly worse.
+</div>
+
+    <p class="numerics">
+      At <strong>H = <span id="H-display">0.3</span></strong>:
+      \(A^{(I)}\) = <span class="val" id="A-display">—</span>,
+      slope \(2\pi/A^{(I)}\) = <span class="val" id="slope-display">—</span>. Pure-ε memory level \(\mathcal{E}^{\varepsilon}(0,H)\) = <span class="val" id="eps0-display">—</span>.
+    </p>
+  </section>
+</main>
+
+<script>
+const DATA = {"T": 1.0, "alpha": 3.141592653589793, "Ks": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100], "Hs": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], "E": [[0.5234543588316887, 0.1670279444264101, 0.06230002013941827, 0.03284425902809051, 0.01795145400969899, 0.009476361424579097, 0.005252016589803963, 0.003219745576693102, 0.0020656759737756043, 0.001314566225150147, 0.0008374525429659694, 0.0005553270011621974, 0.0003829803644330987, 0.0002665713670830906, 0.00018435277042737027, 0.0001288314711751626, 9.234413393755848e-05, 6.735019311932062e-05, 4.913252700817854e-05, 3.5806458224675735e-05, 2.6408642374056273e-05, 1.979884264595929e-05, 1.4960876631083593e-05, 1.128588956204517e-05, 8.535132794988698e-06, 6.5209405278950265e-06, 5.035598455409417e-06, 3.8997727393524324e-06, 3.0176954124295675e-06, 2.3446781841418478e-06, 1.837337794848405e-06, 1.4495808616254527e-06, 1.144327905770609e-06, 9.037528924766786e-07, 7.168554200280083e-07, 5.725941635895105e-07, 4.5910414047619304e-07, 3.6812970952277513e-07, 2.9555629005823396e-07, 2.3833447870759924e-07, 1.9324539507585194e-07, 1.5698094343605253e-07, 1.275484537932368e-07, 1.0380529465300989e-07, null, null, null, null, null, null], [0.2799856288972214, 0.03727424934313294, 0.015534241681284675, 0.004631593757172671, 0.002102165604906542, 0.0008811976216041991, 0.00043160635899759805, 0.00021920431594475956, 0.00011342713112683882, 6.388694233322074e-05, 3.5105823765226385e-05, 2.0889766377603884e-05, 1.2227170367642531e-05, 7.473005387998128e-06, 4.623343397536578e-06, 2.8860906700777348e-06, 1.8606950898119833e-06, 1.190842343610231e-06, 7.868776642673023e-07, 5.183747246790727e-07, 3.4762744428303827e-07, 2.3546546996061255e-07, 1.5992099262067413e-07, 1.1065284490353867e-07, 7.633937066791215e-08, 5.356207607729327e-08, 3.7627980347462376e-08, 2.664699494636466e-08, 1.903785932600617e-08, 1.3607328617646935e-08, 9.847747960426646e-09, 7.120519188178614e-09, 5.198146503486694e-09, 3.806687846520999e-09, 2.7977733761198175e-09, 2.072159177928342e-09, 1.5342897575512787e-09, 1.145869985448746e-09, 8.562433921952645e-10, 6.433157554885298e-10, 4.852955484016933e-10, 3.665916260625211e-10, 2.7872984135686545e-10, 2.1189136789172272e-10, 1.620298340730463e-10, 1.2410273012576803e-10, 9.532926965431053e-11, 7.354046562189397e-11, 5.675568375855329e-11, 4.4030632393834156e-11], [0.11849743323675432, 0.014534559982797584, 0.0031422229995686584, 0.001125561410397617, 0.00037868053622491516, 0.00014532909805950033, 6.560117730888312e-05, 2.8982975402834177e-05, 1.3936449320306822e-05, 7.126148846494876e-06, 3.622933829314441e-06, 1.9616952487853727e-06, 1.0847793065997483e-06, 6.043186732091288e-07, 3.5183865210799605e-07, 2.058473864715654e-07, 1.224363876108377e-07, 7.48193649512252e-08, 4.577932148331885e-08, 2.8583448272268288e-08, 1.8090807870309027e-08, 1.149243171572049e-08, 7.440719958191527e-09, 4.84240891057594e-09, 3.175964628669128e-09, 2.113187599290376e-09, 1.4087437436132097e-09, 9.4905718860495e-10, 6.449692767448283e-10, 4.394396453542887e-10, 3.0264473412869876e-10, 2.0928363635703887e-10, 1.4544379318917303e-10, 1.0196865518693805e-10, 7.162143575652212e-11, 5.065368700151596e-11, 3.6031328559135024e-11, 2.5681723789044938e-11, 1.843726422796693e-11, 1.3277498733071205e-11, 9.595712296956117e-12, 6.976549438162786e-12, 5.080528365790223e-12, 3.718505636303309e-12, 2.7324294342756172e-12, 2.011263199602569e-12, 1.4883511275371345e-12, 1.1039417398525651e-12, 8.210892701652682e-13, 6.13358357850311e-13], [0.0287984142263781, 0.00393154098738159, 0.0007762525328450748, 0.00020280437692321397, 6.542700457839717e-05, 2.4367286122544872e-05, 1.0085633457073406e-05, 4.430486421257657e-06, 2.0310374888108856e-06, 9.638435637250108e-07, 4.7435737251064293e-07, 2.427045842114879e-07, 1.2862891212926332e-07, 7.005949980341528e-08, 3.889358523919366e-08, 2.1946982814886726e-08, 1.2597203512350563e-08, 7.364322312193526e-09, 4.384059783718604e-09, 2.6501686138740197e-09, 1.6206611560802914e-09, 1.0008709471515717e-09, 6.246631350225817e-10, 3.943699431844974e-10, 2.517846980327629e-10, 1.6233976302521606e-10, 1.055038276410894e-10, 6.903468855007972e-11, 4.5503924181690456e-11, 3.0239078872794804e-11, 2.0252159853020895e-11, 1.3656963596852285e-11, 9.263010368925464e-12, 6.315019305573916e-12, 4.329134194808326e-12, 2.9861153821087243e-12, 2.0718207508543746e-12, 1.4447527740136508e-12, 1.0118352416651106e-12, 7.11614587786032e-13, 5.027033167653185e-13, 3.568180713025169e-13, 2.5443164410944037e-13, 1.821491185009023e-13, 1.3083319207993626e-13, 9.43056961164442e-14, 6.822063036819136e-14, 4.955109539973317e-14, 3.611935453296358e-14, 2.6408340692553163e-14], [0.003908360632904762, 0.0006127007637205652, 0.00014465143750017986, 4.247187817227104e-05, 1.4379642030255348e-05, 5.394107270893908e-06, 2.188269570059007e-06, 9.448227700027261e-07, 4.293393474164239e-07, 2.0364952914901166e-07, 1.0020552487782848e-07, 5.089953242466411e-08, 2.658679952762627e-08, 1.423575730395395e-08, 7.793368133245026e-09, 4.352672910201022e-09, 2.4755478926936898e-09, 1.4314806351334606e-09, 8.404397802590616e-10, 5.00402232406502e-10, 3.0183650290197043e-10, 1.8427459633141027e-10, 1.1377482907958367e-10, 7.099007287957411e-11, 4.4733858891411266e-11, 2.8451612531098097e-11, 1.825483659906191e-11, 1.1809733370717456e-11, 7.700187020883791e-12, 5.058093364176792e-12, 3.3460820205316884e-12, 2.228442831821483e-12, 1.4936450738311019e-12, 1.0072708411625468e-12, 6.832539173847299e-13, 4.660659718976133e-13, 3.196241367205044e-13, 2.2032554538470088e-13, 1.5262869060025014e-13, 1.0623552031495072e-13, 7.428285500589423e-14, 5.216997870216069e-14, 3.6795785933247076e-14, 2.605888581572989e-14, 1.8528167850017328e-14, 1.322425672824529e-14, 9.473672915863153e-15, 6.811184348726861e-15, 4.913998800685004e-15, 3.557206453849853e-15], [0.036568234941603904, 0.0034775377467936856, 0.000890276753674693, 0.000267702762426202, 8.532310383807866e-05, 3.110700179983958e-05, 1.2890816627892702e-05, 5.665072197487702e-06, 2.568755488961347e-06, 1.220375313424084e-06, 6.109748728698775e-07, 3.1586344791506487e-07, 1.6655527201674627e-07, 8.993268583177747e-08, 4.996699225114886e-08, 2.8377281232182785e-08, 1.6345819747110795e-08, 9.551763450494091e-09, 5.682996773798211e-09, 3.4357452203527996e-09, 2.100718683604076e-09, 1.297127543043917e-09, 8.107241089275123e-10, 5.129248594751604e-10, 3.275954839350768e-10, 2.1079810826303685e-10, 1.3681697084566388e-10, 8.96378321363853e-11, 5.92072225915777e-11, 3.934974119203009e-11, 2.6320843144148262e-11, 1.7733833739187015e-11, 1.2032669015482114e-11, 8.208437213596632e-12, 5.628382058972285e-12, 3.8810284864262105e-12, 2.6921567299020176e-12, 1.87679803790785e-12, 1.3138971780665014e-12, 9.23976034746421e-13, 6.530209151975486e-13, 4.63603110659506e-13, 3.3038091607389137e-13, 2.362988115081222e-13, 1.6970832173468412e-13, 1.223858558278885e-13, 8.855795799270106e-14, 6.428610293920259e-14, 4.68249664462545e-14, 3.4230916055275675e-14], [0.12273358893459682, 0.014871975464526656, 0.004355330156727956, 0.0011717893934972594, 0.00045539560274764394, 0.0001687881688302356, 7.586425516084221e-05, 3.3730547786487425e-05, 1.645288220081864e-05, 8.226692525019878e-06, 4.266409230034977e-06, 2.3063578040895342e-06, 1.2583672372117256e-06, 7.170975929483916e-07, 4.0989674042311865e-07, 2.420866985877449e-07, 1.4421623219699844e-07, 8.754964725316472e-08, 5.3986449880616234e-08, 3.3565633843130504e-08, 2.1265891153901613e-08, 1.3530165060259063e-08, 8.750255555703827e-09, 5.6913938850208635e-09, 3.7424436731333694e-09, 2.483153961982034e-09, 1.6573008646823913e-09, 1.1182305830874265e-09, 7.572742589551796e-10, 5.179320083951866e-10, 3.557750816561266e-10, 2.461034195595485e-10, 1.71312307028806e-10, 1.197505227184845e-10, 8.432533469483212e-11, 5.955990107861682e-11, 4.2347582802810697e-11, 3.0218466571511124e-11, 2.1665715795645295e-11, 1.5608735842612383e-11, 1.1280364670019111e-11, 8.196238982538392e-12, 5.970274712188923e-12, 4.369762254973534e-12, 3.2080134842641993e-12, 2.363352284544602e-12, 1.7477581498904492e-12, 1.2956821857969242e-12, 9.645185409748476e-13, 7.195622893124755e-13], [0.26943120584174074, 0.058244127358196465, 0.01406003277891439, 0.005774855357250515, 0.002278979835168803, 0.000977574743551417, 0.0004909917697532563, 0.00024138876800570906, 0.00012717355658960108, 7.116698426138438e-05, 3.948678895728567e-05, 2.311945656437951e-05, 1.3801363194213483e-05, 8.28988717412941e-06, 5.177136439589308e-06, 3.2442963634956384e-06, 2.06382519005227e-06, 1.3434601685373438e-06, 8.750637990403879e-07, 5.807661904638295e-07, 3.897205256566289e-07, 2.624309826196911e-07, 1.7965706862736905e-07, 1.2347817083280356e-07, 8.553239092334176e-08, 5.993837627746044e-08, 4.2079796303677754e-08, 2.983596986103221e-08, 2.128884376188204e-08, 1.5237798661325376e-08, 1.1009058875730322e-08, 7.977013161265796e-09, 5.810562276351862e-09, 4.261101669475416e-09, 3.130932473549772e-09, 2.3155063686113815e-09, 1.7192298160396372e-09, 1.2799996387542139e-09, 9.5868964551714e-10, 7.196093430695635e-10, 5.423410278987668e-10, 4.105247032172547e-10, 3.113000494154165e-10, 2.371638155365147e-10, 1.811578470021735e-10, 1.3871847424710033e-10, 1.0666570455844102e-10, 8.215469824938131e-11, 6.348555405584234e-11, 4.920335175591969e-11], [0.5129434278108467, 0.20607710057043427, 0.08015576102157652, 0.034987316447441325, 0.01760796863870271, 0.009939622458505439, 0.005938774934332692, 0.003602926781776162, 0.0022054208877583404, 0.001382615772278235, 0.0008995521858790516, 0.0006054561885611927, 0.0004147153252253547, 0.0002854136345360004, 0.0001975467406577286, 0.00013869186227464438, 9.924560384492278e-05, 7.210062960131405e-05, 5.2728189980137586e-05, 3.865362116781116e-05, 2.8492537588805873e-05, 2.121891715750594e-05, 1.5975941662536425e-05, 1.21146106468156e-05, 9.212752017022883e-06, 7.02472235116077e-06, 5.387589099946928e-06, 4.164195842779299e-06, 3.239584354158004e-06, 2.5289505238294604e-06, 1.9776714786303312e-06, 1.5517874656862444e-06, 1.1899627942857146e-06, 1.0117626834945925e-06, 0.0002470659694002462, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]], "Eeps": [[0.44919967041217823, 0.1540707158908931, 0.06038646536709125, 0.03268850494402639, 0.01791516463465359, 0.009431084092027057, 0.00523090933157838, 0.0032189611030519144, 0.0020656589759162503, 0.0013139020175017347, 0.000836275843016945, 0.0005552579271855176, 0.0003829137603210317, 0.0002665711987518347, 0.00018424537994494804, 0.00012880097892762756, 9.233356015371815e-05, 6.734184359953087e-05, 4.91255234976295e-05, 3.579407491944472e-05, 2.6408519054898328e-05, 1.9794154467221848e-05, 1.4960874363286832e-05, 1.1282720967488306e-05, 8.534633203789757e-06, 6.519989622126242e-06, 5.0350806748043e-06, 3.899436186561763e-06, 3.017107222373846e-06, 2.3446519915220084e-06, 1.8369776112332542e-06, 1.449579084972753e-06, 1.144111647876703e-06, 9.03714483221679e-07, 7.167751961919781e-07, 5.725388993840079e-07, 4.590813507848874e-07, 3.680720772289976e-07, 2.955552086808286e-07, 2.3829620349303572e-07, 1.9324403529345872e-07, 1.569597365470647e-07, 1.2754172103677474e-07, 1.037980320467721e-07, null, null, null, null, null, null], [0.24930762784064048, 0.03619237828901752, 0.015511239279695967, 0.004602580281793251, 0.002101689651073591, 0.0008787289498094706, 0.0004313205345524389, 0.00021893358882278996, 0.00011338896901733764, 6.387090257102848e-05, 3.510561808253302e-05, 2.088945107402973e-05, 1.222482714218573e-05, 7.4705132842338186e-06, 4.621033006982653e-06, 2.8847259705382556e-06, 1.8600094595589137e-06, 1.1906325873318235e-06, 7.868463058057893e-07, 5.18372978844087e-07, 3.476001183407026e-07, 2.3541467076619465e-07, 1.5987202193347048e-07, 1.1061787022617038e-07, 7.632291868897211e-08, 5.35570451297765e-08, 3.762770636978187e-08, 2.664657496810792e-08, 1.9035839339848393e-08, 1.3604644619644017e-08, 9.845308366521632e-09, 7.119136586087666e-09, 5.1975982450216645e-09, 3.806622060106482e-09, 2.7977634346556358e-09, 2.0720236897632367e-09, 1.5340721405937938e-09, 1.145643911057075e-09, 8.561045406345522e-10, 6.432552157590629e-10, 4.852872510238384e-10, 3.6659092118306927e-10, 2.787153642604874e-10, 2.1186688959082574e-10, 1.6200342528593914e-10, 1.2408643129250308e-10, 9.532224790495724e-11, 7.353965439109595e-11, 5.675549958475745e-11, 4.4028399573187434e-11], [0.11140926089512766, 0.01453348133489458, 0.0031229205972191387, 0.0011246472774959005, 0.00037828393158262477, 0.0001452274079850601, 6.55881565934019e-05, 2.895885608706941e-05, 1.3931472110827177e-05, 7.125781562509264e-06, 3.6209206127932177e-06, 1.9610065012651363e-06, 1.0847788625003497e-06, 6.041262199096401e-07, 3.5170661439910844e-07, 2.0584042322978929e-07, 1.2242119246100352e-07, 7.479364773336699e-08, 4.5773451177431125e-08, 2.8583081222767847e-08, 1.808658039251379e-08, 1.1489945178689124e-08, 7.440604683263799e-09, 4.8419630875663896e-09, 3.175250200727501e-09, 2.1129746140746152e-09, 1.4087358784153197e-09, 9.489230224352758e-10, 6.448549520429754e-10, 4.3942955460304583e-10, 3.0263381646508773e-10, 2.0924891575847329e-10, 1.4542927250954233e-10, 1.0196853367731948e-10, 7.161582071444902e-11, 5.064668139814106e-11, 3.602939511752597e-11, 2.568156427732617e-11, 1.843555644571119e-11, 1.3275964380384362e-11, 9.595551833387448e-12, 6.976415436324371e-12, 5.0799886959912704e-12, 3.718228007003316e-12, 2.7324181340030385e-12, 2.01118381034748e-12, 1.4882129994948442e-12, 1.103883780608458e-12, 8.210891933505008e-13, 6.133296325423594e-13], [0.028481780359998776, 0.00393153090337159, 0.000775429566999184, 0.00020255063155386348, 6.540432264750759e-05, 2.436692023722961e-05, 1.008135745673109e-05, 4.4282170009803755e-06, 2.0308090396245144e-06, 9.637955953760883e-07, 4.7419434033748927e-07, 2.4263933785824193e-07, 1.2862768515851835e-07, 7.005089393742373e-08, 3.8884012195974946e-08, 2.1945590400485702e-08, 1.2596834889993458e-08, 7.362960850563697e-09, 4.383592599361483e-09, 2.6501651002004828e-09, 1.6204634361852492e-09, 1.000742936123507e-09, 6.246601126224818e-10, 3.9434373350791775e-10, 2.517550308730174e-10, 1.623372351714855e-10, 1.0549981344613339e-10, 6.902701132741652e-11, 4.550250068800622e-11, 3.023861328883223e-11, 2.0250391854280336e-11, 1.3656471520450889e-11, 9.262940759927996e-12, 6.314533492003846e-12, 4.328938687684365e-12, 2.986110863050829e-12, 2.0717024186961522e-12, 1.4446916815666025e-12, 1.011834807742459e-12, 7.115790548735463e-13, 5.026803101177263e-13, 3.5681803706350286e-13, 2.5442232066440085e-13, 1.8214189030502842e-13, 1.308331624738037e-13, 9.430261266544934e-14, 6.821786101477981e-14, 4.9551040080222506e-14, 3.61184779254677e-14, 2.640743678739878e-14], [0.003870549732413804, 0.0006118655374517565, 0.00014460522303797295, 4.2467652841035746e-05, 1.437919313783765e-05, 5.394038927244207e-06, 2.1882591265243804e-06, 9.448206901757151e-07, 4.2933894121350347e-07, 2.0364943355089367e-07, 1.0020550250641356e-07, 5.0899526513733695e-08, 2.658679793743395e-08, 1.423575684557405e-08, 7.793367995545684e-09, 4.352672867635063e-09, 2.47554787872041e-09, 1.4314806305514e-09, 8.404397786424339e-10, 5.004022318482225e-10, 3.0183650269301727e-10, 1.842745962558057e-10, 1.1377482904987448e-10, 7.099007286835445e-11, 4.4733858886820685e-11, 2.8451612529294204e-11, 1.8254836598298485e-11, 1.1809733370406124e-11, 7.700187020748224e-12, 5.058093364119553e-12, 3.346082020506151e-12, 2.228442831810344e-12, 1.4936450738260267e-12, 1.0072708411602648e-12, 6.832539173836708e-13, 4.660659718971235e-13, 3.1962413672027324e-13, 2.2032554538459112e-13, 1.5262869060019756e-13, 1.0623552031492515e-13, 7.42828550058818e-14, 5.216997870215451e-14, 3.679578593324403e-14, 2.6058885815728344e-14, 1.8528167850016558e-14, 1.3224256728244893e-14, 9.473672915862953e-15, 6.811184348726755e-15, 4.91399880068495e-15, 3.557206453849824e-15], [0.03048419733626432, 0.003440007519216975, 0.0008824871982348147, 0.00026698148608164576, 8.532131653257015e-05, 3.109786405177973e-05, 1.2881805057338257e-05, 5.665049204355483e-06, 2.5686398563799815e-06, 1.2202443446709813e-06, 6.108909347625971e-07, 3.1585550176530513e-07, 1.6654973016405307e-07, 8.992716960787548e-08, 4.996466711079165e-08, 2.837635618267262e-08, 1.6345443996671254e-08, 9.551401886914183e-09, 5.682852642752265e-09, 3.435656166357519e-09, 2.1006782365790997e-09, 1.2970976996573252e-09, 8.107081909886395e-10, 5.129161494998134e-10, 3.2758938303778666e-10, 2.1079544739021105e-10, 1.3681446634371686e-10, 8.963701573266591e-11, 5.920610644159524e-11, 3.934952764687494e-11, 2.6320373268535993e-11, 1.773377370413138e-11, 1.2032446917623626e-11, 8.208427082390501e-12, 5.628288548586612e-12, 3.881026854609428e-12, 2.6921123488228857e-12, 1.8767980281355827e-12, 1.3138790876870924e-12, 9.239758155255618e-13, 6.530126118035848e-13, 4.636025222416843e-13, 3.303777706195134e-13, 2.3629831554190233e-13, 1.6970698243602411e-13, 1.223853839908754e-13, 8.85575176129367e-14, 6.428580579056023e-14, 4.68248062782063e-14, 3.423070655712516e-14], [0.0682807166586171, 0.013770523438235586, 0.004232446292341362, 0.0011625674617215887, 0.0004538035986066742, 0.0001686159966702781, 7.579016758555531e-05, 3.372809034330572e-05, 1.64448185612345e-05, 8.22665817833142e-06, 4.265077643988687e-06, 2.3062867142000575e-06, 1.2581581054030528e-06, 7.170843655308585e-07, 4.0987663151717425e-07, 2.420866631249838e-07, 1.442161332087759e-07, 8.754824823514364e-08, 5.3985618684632196e-08, 3.356414463511034e-08, 2.1265170286489598e-08, 1.3529605821553372e-08, 8.75007657104795e-09, 5.691324228986178e-09, 3.742439730270587e-09, 2.4831531224155468e-09, 1.6572890032211752e-09, 1.118214863396224e-09, 7.572579576810307e-10, 5.179215386093233e-10, 3.5576956472283285e-10, 2.4610166877305913e-10, 1.713120723973736e-10, 1.197504949307086e-10, 8.432501409209811e-11, 5.955935598234733e-11, 4.234703168382497e-11, 3.021809161913951e-11, 2.1665526254242543e-11, 1.560868266899913e-11, 1.1280360715903945e-11, 8.196233527664881e-12, 5.970253278288863e-12, 4.36972961434445e-12, 3.2079858775867945e-12, 2.3633342476893205e-12, 1.7477512888133288e-12, 1.2956807977297203e-12, 9.64518505244691e-13, 7.195612901918789e-13], [0.0749988345378438, 0.03857805366019995, 0.01265147867212798, 0.005481932867354052, 0.0022169500934517104, 0.0009705117792839742, 0.0004887865268658794, 0.00024039198836399718, 0.0001270888058832536, 7.110936674844899e-05, 3.944974651108962e-05, 2.311862607539144e-05, 1.3797496661187319e-05, 8.288067661076214e-06, 5.177134434872815e-06, 3.243753313914994e-06, 2.0637619450260695e-06, 1.3434566097354175e-06, 8.74964987350748e-07, 5.807660960206622e-07, 3.8972051096007555e-07, 2.6241443787490656e-07, 1.796546916724736e-07, 1.234772074892265e-07, 8.55307439922974e-08, 5.993727104874081e-08, 4.207882400455563e-08, 2.9835958531316044e-08, 2.128867032350605e-08, 1.5237384661099083e-08, 1.1008996462702525e-08, 7.977012780541671e-09, 5.810476476300487e-09, 4.2610421410908705e-09, 3.130915653997224e-09, 2.3155025921378866e-09, 1.7192126406265094e-09, 1.2799825559170433e-09, 9.586878731253867e-10, 7.196083707908627e-10, 5.423352741937095e-10, 4.1052118514691984e-10, 3.1129940133748867e-10, 2.371620311609688e-10, 1.810204231723656e-10, 1.494236168538779e-10, 1.1391795627106789e-10, 8.735024016056606e-11, 6.769452136238155e-11, 5.2382344769037596e-11], [0.04708456270899112, 0.04177701608893627, 0.03214985748615351, 0.021386009260282852, 0.013418648781559994, 0.00845742264529862, 0.005348658291575772, 0.0033529701371905925, 0.002101357097764895, 0.0013427630296304267, 0.000885185672940995, 0.0005997354617644652, 0.00041172686902413304, 0.0002835325761089509, 0.00019646337838561642, 0.00013821982000498272, 9.908470108956973e-05, 7.203598830567205e-05, 5.267244668187683e-05, 4.113987807397812e-05, 3.0323548921678806e-05, 2.2543476557212723e-05, 1.694752570874799e-05, 1.2828972919619551e-05, 9.746676686361504e-06, 7.426864298719293e-06, 5.414083618944684e-06, 4.391339416815629e-06, 3.240134687982288e-06, 2.529464557517597e-06, 1.9835482883189485e-06, 1.576597509878299e-06, 1.2279718376370206e-06, 1.0602458423141606e-06, 0.001019452945963729, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]]};
+const ALPHA = DATA.alpha;
+const FBM_TYPE = 1;                              // 1 or 2
+const Hs = DATA.Hs;
+const Ks = DATA.Ks;
+
+// Type I: a_denom = 1 for all H. Type II: 3/2 if H < 1/2 (mu-density),
+// 5/2 if H > 1/2 (nu-density / U-basis analysis with extra u^2 factor).
+function aDenom(H) {
+  if (FBM_TYPE === 1) return 1.0;
+  return H < 0.5 ? 1.5 : 2.5;
+}
+const ACCENT = '#3b6fc1';
+const REFERENCE = '#b91c1c';
+const EPS_COLOR = '#0e7a4f';
+
+const baseLayout = {
+  margin: { l: 60, r: 16, t: 8, b: 44 },
+  xaxis: { title: 'K', dtick: 10, gridcolor: '#eef0f3', zerolinecolor: '#eef0f3' },
+  yaxis: { title: 'ℰ(ω*)', type: 'log', exponentformat: 'power', gridcolor: '#eef0f3', zerolinecolor: '#eef0f3' },
+  showlegend: false,
+  paper_bgcolor: 'rgba(0,0,0,0)',
+  plot_bgcolor:  'rgba(0,0,0,0)',
+  font: { family: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif', size: 12, color: '#1f2937' },
+};
+const config = {
+  responsive: true,
+  displaylogo: false,
+  modeBarButtonsToRemove: ['lasso2d', 'select2d', 'toggleSpikelines', 'hoverCompareCartesian', 'hoverClosestCartesian'],
+};
+
+function A(H) {
+  const d = aDenom(H);
+  return Math.sqrt(1.0 / H + 1.0 / (d - H));
+}
+
+// K- and T-independent pure-ε memory bound: E^eps(0,H) = 1 - 3(2H+1) b_eps^2,
+// b_eps = (2H^2+5H+1)/(4(2H+1)(H+1)); equals 0 at H=1, <= (2/3)(1-H) on [1/2,1].
+function epsPure(H) {
+  const b = (2*H*H + 5*H + 1) / (4*(2*H + 1)*(H + 1));
+  return 1 - 3*(2*H + 1)*b*b;
+}
+
+function predictedGamma(K, H) {
+  const d = aDenom(H);
+  const Aval = A(H);
+  const s = Math.sqrt(K);
+  return [
+    Math.exp(-ALPHA * s / ((d - H) * Aval)),
+    Math.exp(+ALPHA * s / (H * Aval)),
+  ];
+}
+
+function firstValid(E) {
+  for (let i = 0; i < E.length; i++) if (E[i] !== null) return [Ks[i], E[i]];
+  return null;
+}
+
+function update() {
+  const idx = parseInt(document.getElementById('H').value);
+  const H = Hs[idx];
+  const E = DATA.E[idx];
+
+  const anchor = firstValid(E);
+  const Aval = A(H);
+  const rate = 2 * ALPHA / Aval;
+  let theory;
+  if (anchor === null || !isFinite(Aval)) {
+    theory = Ks.map(() => null);
+  } else {
+    const [K0, E0] = anchor;
+    theory = Ks.map(k => E0 * Math.exp(-rate * (Math.sqrt(k) - Math.sqrt(K0))));
+  }
+
+  const gammas = Ks.map(k => predictedGamma(k, H));
+
+  const traces = [
+    { x: Ks, y: E, mode: 'lines+markers',
+      line: { width: 2, color: ACCENT }, marker: { size: 5, color: ACCENT },
+      connectgaps: false, customdata: gammas,
+      hovertemplate: 'K = %{x}<br>ℰ = %{y:.3e}<br>γ ∈ [%{customdata[0]:.2e}, %{customdata[1]:.2e}]<extra></extra>' },
+    { x: Ks, y: theory, mode: 'lines',
+      line: { width: 1.5, color: REFERENCE, dash: 'dash' }, hoverinfo: 'skip' },
+  ];
+
+  if (FBM_TYPE === 1 && DATA.Eeps) {
+    const Eeps = DATA.Eeps[idx];
+    let epsTheory;
+    if (anchor === null || !isFinite(Aval)) {
+      epsTheory = Ks.map(() => null);
+    } else {
+      const [K0, E0] = anchor;
+      const lvl = epsPure(H);
+      // provable bound: min{pure-eps memory level, inherited OU rate (anchored like the red line)}
+      epsTheory = Ks.map(k => {
+        const v = Math.min(lvl, E0 * Math.exp(-rate * (Math.sqrt(k) - Math.sqrt(K0))));
+        return v > 1e-300 ? v : null;
+      });
+    }
+    traces.push({ x: Ks, y: Eeps, mode: 'lines+markers',
+      line: { width: 2, color: EPS_COLOR }, marker: { size: 5, color: EPS_COLOR },
+      connectgaps: false,
+      hovertemplate: 'K = %{x}<br>ℰ<sup>ε</sup> = %{y:.3e}<extra></extra>' });
+    traces.push({ x: Ks, y: epsTheory, mode: 'lines',
+      line: { width: 1.5, color: EPS_COLOR, dash: 'dash' }, hoverinfo: 'skip' });
+  }
+
+  Plotly.react('plotK', traces, baseLayout, config);
+
+  document.getElementById('H-val').textContent = H.toFixed(1);
+  document.getElementById('H-display').textContent = H.toFixed(1);
+  document.getElementById('A-display').textContent     = isFinite(Aval) ? Aval.toFixed(3)        : '∞';
+  document.getElementById('slope-display').textContent = isFinite(Aval) ? (2*ALPHA/Aval).toFixed(3) : '0';
+  const eps0El = document.getElementById('eps0-display');
+  if (eps0El) {
+    const v = epsPure(H);
+    eps0El.textContent = v > 1e-12 ? v.toExponential(2) : '0 (exact)';
+  }
+}
+
+Plotly.newPlot('plotK', [{ x: [], y: [] }, { x: [], y: [] }], baseLayout, config);
+document.getElementById('H').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>

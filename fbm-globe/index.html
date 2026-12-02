@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Infinite Zoom fBM Globe</title>
+<meta name="description" content="A planet made of fractional Brownian motion on the sphere: spin the globe, then zoom in without end. The colour ribbon rescales as you descend, so the field keeps its contrast at every depth.">
+<link rel="canonical" href="https://rembert.daems.me/fbm-globe/">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #gl { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  #gl.dragging { cursor: grabbing; }
+
+  #panel {
+    position: fixed; top: 14px; left: 14px;
+    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: #e8e8ef; background: rgba(12,12,18,0.55);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+    padding: 12px 14px; width: 236px; user-select: none;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+    transition: opacity .25s, transform .25s;
+  }
+  #panel.hidden { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+  #panel h1 { font-size: 12px; margin: 0 0 10px; letter-spacing: .04em; font-weight: 600;
+              display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #panel h1 .sub { font-weight: 400; opacity: .55; font-variant-numeric: tabular-nums;
+                   margin-left: auto; }
+  .hbtn { width: 20px; height: 20px; flex: none; padding: 0; border-radius: 6px;
+          background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+          color: #e8e8ef; cursor: pointer; font: 12px/18px ui-monospace, monospace; }
+  .hbtn:hover { background: rgba(255,255,255,0.16); }
+  #mini { position: fixed; top: 14px; left: 14px; z-index: 5;
+          font: 12px/1 ui-monospace, monospace; padding: 7px 10px; width: auto; height: auto;
+          transition: opacity .25s; }
+  #mini.hidden { opacity: 0; pointer-events: none; }
+  .row { margin: 9px 0; }
+  .row label { display: flex; justify-content: space-between; margin-bottom: 3px; opacity: .85; }
+  .row .val { opacity: .65; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #8a7bff; height: 16px; }
+  .btns { display: flex; gap: 4px; }
+  .btns button { flex: 1 1 0; height: 22px; padding: 0 2px; border-radius: 6px;
+                 background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14);
+                 color: #e8e8ef; cursor: pointer; font: 11px/20px ui-monospace, monospace; }
+  .btns button:hover { background: rgba(255,255,255,0.16); }
+  .btns button.on { background: rgba(138,123,255,0.32); border-color: rgba(138,123,255,0.8); }
+
+  /* ---- scale bar (bottom right, map convention) ---- */
+  #scale { position: fixed; right: 14px; bottom: 12px; text-align: right; pointer-events: none;
+           font: 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace; color: rgba(255,255,255,0.85);
+           text-shadow: 0 0 3px rgba(0,0,0,0.9), 0 0 1px rgba(0,0,0,1); }
+  #scaleBar { height: 5px; margin: 2px 0 0 auto; border: 1.5px solid rgba(255,255,255,0.85);
+              border-top: none; box-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+  #planck { font-size: 10px; opacity: .7; }
+
+  /* ---- info overlay ---- */
+  #info { position: fixed; inset: 0; z-index: 10; overflow-y: auto;
+          background: rgba(5,6,10,0.55); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px);
+          padding: 42px 16px; transition: opacity .2s; }
+  #info.hidden { opacity: 0; pointer-events: none; }
+  #infoCard { max-width: 620px; margin: 0 auto; position: relative;
+              background: rgba(13,14,21,0.92); border: 1px solid rgba(255,255,255,0.14);
+              border-radius: 14px; padding: 28px 32px 24px;
+              font: 14px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+              color: #dcdce4; box-shadow: 0 12px 50px rgba(0,0,0,0.6); }
+  #infoCard h2 { font-size: 17px; margin: 0 0 14px; color: #fff; letter-spacing: .01em; }
+  #infoCard h3 { font-size: 13px; margin: 20px 0 6px; color: #fff; letter-spacing: .03em;
+                 text-transform: uppercase; opacity: .85; }
+  #infoCard p { margin: 8px 0; }
+  #infoCard a { color: #a99cff; }
+  #infoCard .eq { font: 15px/1.7 Georgia, "Times New Roman", serif; font-style: normal;
+                  text-align: center; margin: 12px 0; color: #f2f2f8; overflow-x: auto;
+                  white-space: nowrap; }
+  #infoCard .eq i { font-family: inherit; }
+  #infoCard sup, #infoCard sub { line-height: 0; }
+  #infoClose { position: absolute; top: 12px; right: 12px; }
+  #infoCard .foot { margin-top: 18px; font-size: 12px; opacity: .55; }
+  #hint { position: fixed; bottom: 12px; left: 14px; font: 11px ui-monospace, monospace;
+          color: rgba(255,255,255,0.4); }
+  @media (max-width: 640px) { #hint { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="panel">
+  <h1>fBM globe <span class="sub" id="depth">1&times;</span>
+    <button class="hbtn" id="infoBtn" title="what am I looking at? (i)">i</button>
+    <button class="hbtn" id="minBtn" title="minimize panel (h)">&minus;</button>
+  </h1>
+
+  <div class="row">
+    <label>Hurst <b>H</b> <span class="val" id="hVal">0.70</span></label>
+    <input id="H" type="range" min="0.05" max="0.95" step="0.01" value="0.7">
+  </div>
+
+  <div class="row">
+    <label>palette</label>
+    <div class="btns" id="pals"></div>
+  </div>
+
+  <div class="row btns">
+    <button id="homeBtn" title="back out to the globe (g)">globe</button>
+    <button id="newBtn" title="a different planet (n)">new planet</button>
+  </div>
+</div>
+
+<button id="mini" class="hbtn hidden" title="show panel (h)">fBM globe &middot; panel</button>
+
+<div id="scale"><div id="scaleLbl"></div><div id="scaleBar"></div><div id="planck"></div></div>
+
+<div id="info" class="hidden">
+  <div id="infoCard">
+    <button class="hbtn" id="infoClose" title="close (Esc)">&times;</button>
+    <h2>A planet of fractional Brownian motion</h2>
+
+    <p>One fixed realisation of fractional Brownian motion on the sphere, laid straight onto a
+      looping ribbon of colour. Spin the globe, then zoom in anywhere &mdash; there is no bottom. What
+      you find a hundred magnifications down is the same kind of picture as the planet you started
+      from: fBM has no characteristic scale. The flat, two-dimensional version of the same idea is
+      <a href="../fbm-zoom/">here</a>.</p>
+
+    <h3>fBM on a sphere</h3>
+    <p>On the plane, fBM is pinned down by its structure function
+      E[(<i>B</i>(<i>x</i>) &minus; <i>B</i>(<i>y</i>))&sup2;] &prop; |<i>x</i> &minus; <i>y</i>|<sup>2<i>H</i></sup>.
+      The obvious spherical analogue measures |<i>x</i> &minus; <i>y</i>| along a great circle &mdash; but
+      that only defines a Gaussian process for <i>H</i> &le; &frac12; (Istas, 2005): for smoother
+      surfaces the would-be covariance is not positive definite, and no such process exists. The chord
+      always works. Take L&eacute;vy&rsquo;s fractional Brownian field on &#8477;&sup3; and simply look at it
+      on the unit sphere:</p>
+    <div class="eq">
+      E[&thinsp;(<i>B</i>(<i>x</i>) &minus; <i>B</i>(<i>y</i>))&sup2;&thinsp;] &prop;
+      &Vert;<i>x</i> &minus; <i>y</i>&Vert;<sup>2<i>H</i></sup>,&emsp;<i>x</i>, <i>y</i> &isin; <i>S</i>&sup2;,
+    </div>
+    <p>valid for every <i>H</i> &isin; (0, 1). Chord and arc agree at small distances, so up close this
+      is ordinary planar fBM; only at the scale of the planet does the curvature show.</p>
+
+    <h3>How it is synthesised</h3>
+    <div class="eq">
+      <i>B</i>(<i>x</i>) = &Sigma;<sub><i>j</i> &ge; 0</sub>&thinsp;2<sup>&minus;<i>Hj</i></sup>
+      <i>n</i>(2<sup><i>j</i></sup><i>R<sub>j</sub></i><i>x</i>)
+    </div>
+    <p><i>n</i> is three-dimensional gradient noise (Perlin&rsquo;s improved noise) evaluated on the
+      sphere, and every octave gets its own rotation <i>R<sub>j</sub></i> so that the lattices never line
+      up. The sum starts at <i>j</i> = 0, because nothing is bigger than the planet, and runs on forever
+      towards small scales. Per pixel only the ~15 octaves between the screen and the pixel are
+      evaluated; every coarser octave is, across the screen, a constant plus a slope, and every finer
+      one averages out inside a pixel.</p>
+
+    <h3>Exact all the way down</h3>
+    <p>Everything on the screen is a deviation from the value at the centre, and deep in a zoom that
+      deviation sits a hundred digits below the value itself. So the point at the centre of the screen
+      is stored as three integers scaled by 2<sup><i>F</i></sup>, with <i>F</i> growing as you zoom,
+      and the field there is summed <em>exactly</em>, over every octave, in big-integer
+      arithmetic. The rotations come from integer quaternions <i>q</i> = (<i>a</i>, <i>b</i>, <i>c</i>, <i>d</i>):
+      the Euler&ndash;Rodrigues matrix <i>R</i>(<i>q</i>)/|<i>q</i>|&sup2; has rational entries and is
+      exactly orthogonal, so every octave&rsquo;s coordinates are exact rationals too. (The flat version
+      had to carry an irrational rotation to arbitrary precision with de Moivre; here there is nothing
+      irrational left to carry.) The graphics card only ever sees small numbers relative to the view.</p>
+
+    <h3>Coastlines</h3>
+    <p>Every boundary between two colours is a level set of the field, and level sets of
+      two-dimensional fBM have fractal dimension 2 &minus; <i>H</i>. That is
+      Mandelbrot&rsquo;s answer to
+      <a href="https://doi.org/10.1126/science.156.3775.636">How long is the coast of Britain?</a>
+      (1967): the measured length grows without bound as the ruler shrinks. Low <i>H</i> gives wild
+      coasts and scattered islands; high <i>H</i> gives smooth continents.</p>
+
+    <h3>The colour ribbon</h3>
+    <p>There is no sea level, no elevation tint and no relief shading: the value is laid directly
+      onto an endless looping ribbon of palettes, the same ribbon as in the
+      <a href="../fbm-zoom/">flat version</a>. Its band spacing is a fixed number of <em>local</em>
+      standard deviations, and what is visible at zoom level <i>L</i> has
+      &sigma; &prop; 2<sup>&minus;<i>HL</i></sup> &mdash; so the spacing shrinks exactly as fast as the
+      field does and the picture keeps its contrast all the way down. That leaves only the phase to
+      carry: moving the view changes the value at the centre, and that change is added to the phase
+      <em>exactly</em>, in big integers, so a point keeps its colour while you pan and the bands
+      rescale about the centre while you zoom.</p>
+    <p>The flat palettes (sky, water, atlas, dusk) are plain colour stops on that same loop: a colour
+      repeated at two stops is a plateau, so the field reads as calm regions bounded by level sets.
+      The scale bar pretends the planet is the size of the Earth.</p>
+
+    <p class="foot">drag = spin / pan &middot; scroll or pinch = zoom &middot; double-click = dive
+      &middot; <b>g</b> = back to the globe &middot; <b>n</b> = new planet &middot; <b>p</b> = palette
+      &middot; <b>h</b> = hide panel &middot; press <b>i</b> or Esc to close</p>
+  </div>
+</div>
+
+<div id="hint">drag = spin &middot; scroll / pinch = zoom &middot; double-click = dive &middot; g = globe &middot; p = palette &middot; h = hide panel &middot; i = info</div>
+
+<script>
+'use strict';
+/* ============================================================================
+   fBM on the sphere, explored by unbounded zoom.
+
+   B(x) = Σ_{j≥0} a_j · n(2^j R_j x),   a_j = 2^{-Hj},   x ∈ S² ⊂ ℝ³
+
+   n is 3-D gradient noise (Perlin's improved noise, 12 edge gradients), so B is
+   an octave synthesis of Lévy's fractional Brownian field on ℝ³ restricted to
+   the unit sphere: E[(B(x)-B(y))²] ∝ ‖x-y‖^{2H} (chordal distance, valid for
+   every H). The sum starts at j = 0 — nothing is bigger than the planet — and
+   is unbounded towards small scales.
+
+   EXACTNESS. R_j = Q_j / N_j is the Euler–Rodrigues matrix of an integer
+   quaternion: rational and exactly orthogonal. The view centre c is kept as
+   three BigInts scaled by 2^F (F grows as you zoom), so 2^j R_j c — every
+   octave's lattice cell and fraction — is exact, and the value at the centre
+   is summed exactly over all octaves coarser than the screen — which is what
+   lets the colour gauge be carried down without drift (see the gauge below).
+
+   CAMERA. A pinhole camera at altitude h = 2^{-L} (in planet radii) above c,
+   looking straight down. Everything the GPU sees is in a local frame at c,
+   scaled by h ("scaled units"): camera at (0,0,1), ground at z≈0, the planet a
+   sphere of radius 1/h below. The ray–sphere intersection is written in a form
+   that stays well-conditioned from the whole globe (h ~ 3) to h → 0.
+
+   PER PIXEL. Octave slots j = Jlo … Jlo+OCT-1 (Jlo = ⌊L⌋−CO) are evaluated per
+   pixel as n(frac_j + A_j p), A_j = 2^{j-L} R_j E (E = local frame), with a
+   per-pixel fade at the pixel scale (anti-aliasing, also at the limb). Every
+   coarser octave is smooth over the screen: its value at c goes into the exact
+   BigInt constant, its slope and curvature into u_grad and u_hess (a second-
+   order Taylor term — without it, the dropped curvature would move with the view
+   centre and coastlines would shimmer as you pan). All shader quantities
+   are in VIEW units (field / 2^{-HL}), so they are O(1) at any depth.
+
+   COLOUR. The value is laid on an endless looping ribbon of palettes (as in the
+   flat fbm-zoom), with band spacing KBAND·σ_visible — σ_visible ∝ 2^{-HL}, so the
+   ribbon rescales with the zoom and the contrast is the same at every depth. Only
+   the phase Φ of the centre must be carried: it is integrated from the EXACT
+   change of the centre value, ΔΦ = (V' − V)/Λ, so a world point keeps its colour
+   across a pan (and the bands rescale about the centre across a zoom).
+   ========================================================================== */
+
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) { document.body.innerHTML = '<p style="color:#fff;font:14px monospace;padding:20px">WebGL2 not available in this browser.</p>'; throw new Error('no webgl2'); }
+
+const MAXO   = 16;                  // shader's max octave slots
+const OCT    = 16;                  // octave slots in use
+const CO     = 4;                   // slots coarser than the view (curvature guard)
+const VAR_N  = 0.0728;              // Var n            (measured, 4·10^5 samples)
+const VAR_G  = 0.497;               // Var ∂n/∂P_i      (measured)
+const KBAND  = 10;                  // colour band spacing, in σ of the visible field
+const MAXS   = 32;                  // shader's max palette stops
+const PHASE0 = 0.25;                // where a fresh planet starts on the ribbon
+const R_EARTH = 6371e3;             // the scale bar pretends the planet is the Earth
+const L_HOME = -Math.log2(2.6);     // altitude 2.6 radii: the whole globe, stars around it
+const L_MIN  = -Math.log2(7);
+
+/* ---------- shaders ---------- */
+const VERT = `#version 300 es
+in vec2 a_pos;
+void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+
+const FRAG = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 outColor;
+#define MAXO ${MAXO}
+#define MAXS ${MAXS}
+
+uniform vec2  u_res;
+uniform float u_kappa;          // h = 2^-L: altitude in radii = curvature in scaled units
+uniform mat3  u_E;              // local frame (e1, e2, n) in world coords — for the stars
+uniform int   u_count;
+uniform uvec3 u_cell[MAXO];     // integer cell of 2^j R_j c, mod 2^32
+uniform vec3  u_frac[MAXO];     // its fraction
+uniform mat3  u_A[MAXO];        // 2^{j-L} R_j E: scaled local coords → octave lattice
+uniform float u_amp[MAXO];      // 2^{-H(j-L)} · coarse hand-off window
+uniform float u_jl[MAXO];       // j − L
+uniform uint  u_key[MAXO];      // hash key of octave j (seeded)
+uniform vec3  u_grad;           // slope of all coarse octaves (Taylor part), view units
+uniform mat3  u_hess;           // … and their curvature (second-order Taylor term)
+uniform float u_phase;          // ribbon position of the view centre (the colour gauge)
+uniform float u_invL;           // 1 / colour band spacing, in view units
+uniform int   u_palette;        // 7 = the procedural journey ribbon, 8 = a stop palette
+uniform int   u_stopN;          // stop palettes: (t, colour) on the unit loop
+uniform float u_stopT[MAXS];    // ascending t in [0,1); the loop closes last → first
+uniform vec3  u_stopC[MAXS];
+
+uint hash3(uvec3 c, uint k){
+  uint h = (c.x * 0x8da6b343u) ^ (c.y * 0xd8163841u) ^ (c.z * 0xcb1ab31fu) ^ k;
+  h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+  return h;
+}
+const vec3 GR[16] = vec3[16](
+  vec3( 1, 1, 0), vec3(-1, 1, 0), vec3( 1,-1, 0), vec3(-1,-1, 0),
+  vec3( 1, 0, 1), vec3(-1, 0, 1), vec3( 1, 0,-1), vec3(-1, 0,-1),
+  vec3( 0, 1, 1), vec3( 0,-1, 1), vec3( 0, 1,-1), vec3( 0,-1,-1),
+  vec3( 1, 1, 0), vec3( 0,-1, 1), vec3(-1, 1, 0), vec3( 0,-1,-1));
+vec3 grad(uvec3 i, uint key){ return GR[int(hash3(i, key) >> 28)]; }
+
+// gradient noise, lattice anchored at uint cell 'base'
+float noise3(uvec3 base, uint key, vec3 P){
+  vec3 Pi = floor(P), f = P - Pi;
+  uvec3 i = base + uvec3(ivec3(Pi));
+  vec3 u  = f*f*f*(f*(f*6.0 - 15.0) + 10.0);
+  float va = dot(grad(i, key),                  f);
+  float vb = dot(grad(i + uvec3(1u,0u,0u), key), f - vec3(1,0,0));
+  float vc = dot(grad(i + uvec3(0u,1u,0u), key), f - vec3(0,1,0));
+  float vd = dot(grad(i + uvec3(1u,1u,0u), key), f - vec3(1,1,0));
+  float ve = dot(grad(i + uvec3(0u,0u,1u), key), f - vec3(0,0,1));
+  float vf = dot(grad(i + uvec3(1u,0u,1u), key), f - vec3(1,0,1));
+  float vg = dot(grad(i + uvec3(0u,1u,1u), key), f - vec3(0,1,1));
+  float vh = dot(grad(i + uvec3(1u,1u,1u), key), f - vec3(1,1,1));
+  return mix(mix(mix(va, vb, u.x), mix(vc, vd, u.x), u.y),
+             mix(mix(ve, vf, u.x), mix(vg, vh, u.x), u.y), u.z);
+}
+
+/* ---- the colour ribbon (identical to the flat fbm-zoom) ----
+   one loop of t = KBAND·σ_visible of field value; "journey" is six palettes
+   end to end, the others are colour stops, linearly interpolated. */
+vec3 pal(float t, vec3 a, vec3 b, vec3 c, vec3 d){ return a + b * cos(6.28318530718 * (c*t + d)); }
+vec3 grad5(float t, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e){
+  float s = fract(t) * 5.0;                 // closed loop a→b→c→d→e→a (seamless wrap)
+  vec3 col = a;
+  col = mix(col, b, smoothstep(0.0, 1.0, s));
+  col = mix(col, c, smoothstep(1.0, 2.0, s));
+  col = mix(col, d, smoothstep(2.0, 3.0, s));
+  col = mix(col, e, smoothstep(3.0, 4.0, s));
+  col = mix(col, a, smoothstep(4.0, 5.0, s));
+  return col;
+}
+vec3 seg6(int k, float t){
+  if(k == 0)      return grad5(t, vec3(0.267,0.005,0.329), vec3(0.231,0.318,0.545),
+                                  vec3(0.128,0.567,0.551), vec3(0.369,0.789,0.383), vec3(0.993,0.906,0.144));
+  else if(k == 1) return grad5(t, vec3(0.001,0.000,0.014), vec3(0.231,0.059,0.439),
+                                  vec3(0.620,0.180,0.451), vec3(0.969,0.412,0.271), vec3(0.987,0.991,0.749));
+  else if(k == 2) return pal(t, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.0, 0.10, 0.20));
+  else if(k == 3) return pal(t, vec3(0.5,0.25,0.12), vec3(0.5,0.36,0.20), vec3(1.0,1.0,0.65), vec3(0.0,0.08,0.18));
+  else if(k == 4) return pal(t, vec3(0.5), vec3(0.5), vec3(1.0), vec3(0.0, 0.333, 0.667));
+  return pal(t, vec3(0.15,0.40,0.52), vec3(0.20,0.36,0.46), vec3(1.0), vec3(0.62,0.55,0.45));
+}
+// piecewise-linear loop through the stops; a repeated colour makes a plateau
+vec3 stops(float t){
+  float s = fract(t - u_stopT[0]) + u_stopT[0];          // into [t0, t0+1)
+  int i = 0;
+  for(int k = 1; k < MAXS; k++){ if(k < u_stopN && s >= u_stopT[k]) i = k; else break; }
+  bool  last = i + 1 >= u_stopN;
+  int   j  = last ? 0 : i + 1;
+  float t1 = last ? u_stopT[0] + 1.0 : u_stopT[j];
+  return mix(u_stopC[i], u_stopC[j], (s - u_stopT[i]) / (t1 - u_stopT[i]));
+}
+vec3 colorize(float t){
+  if(u_palette == 8) return stops(t);
+  // journey: the 6 palettes end-to-end as one looping ribbon, with a short
+  // crossfade to the next palette's start colour at each seam
+  float q = fract(t) * 6.0;
+  int   k = int(q);
+  float u = q - float(k);
+  return mix(seg6(k, u), seg6((k + 1) % 6, 0.0), smoothstep(0.82, 1.0, u));
+}
+
+// stars fixed on the celestial sphere: jittered points in cube-face grids, three magnitudes
+vec3 stars(vec3 d, float pix){
+  vec3 ad = abs(d); vec2 uv; uint face;
+  if(ad.x >= ad.y && ad.x >= ad.z){ uv = d.yz / ad.x; face = d.x > 0.0 ? 0u : 1u; }
+  else if(ad.y >= ad.z)          { uv = d.zx / ad.y; face = d.y > 0.0 ? 2u : 3u; }
+  else                           { uv = d.xy / ad.z; face = d.z > 0.0 ? 4u : 5u; }
+  float pu = pix * (1.0 + dot(uv, uv));               // one pixel in face-uv units
+  vec3 acc = vec3(0.0);
+  for(int l = 0; l < 3; l++){
+    float S = l == 0 ? 120.0 : (l == 1 ? 44.0 : 16.0);
+    vec2 q = (uv * 0.5 + 0.5) * S, c = floor(q);
+    uint h = hash3(uvec3(uvec2(c), face), 0x51a7u + uint(l));
+    if(float(h & 0xffffu) >= (l == 0 ? 0.5 : (l == 1 ? 0.3 : 0.22)) * 65536.0) continue;
+    uint h2 = hash3(uvec3(uvec2(c), face + 8u), 0x9e37u + uint(l));
+    vec2 sp = c + 0.15 + 0.7 * vec2(float(h2 & 0xffffu), float(h2 >> 16)) / 65536.0;
+    float dpx = length(q - sp) / (0.5 * S * pu);     // distance to the star, in pixels
+    float mag = float((h >> 16) & 0xffu) / 255.0;
+    float b = l == 0 ? 0.10 + 0.25*mag*mag : (l == 1 ? 0.3 + 0.45*mag*mag : 0.7 + 0.9*mag*mag);
+    vec3 tint = mix(vec3(0.72, 0.8, 1.0), vec3(1.0, 0.85, 0.68), float(h >> 24) / 255.0);
+    acc += tint * b * exp(-dpx*dpx / (l == 2 ? 0.9 : 0.5));
+    if(l == 2) acc += tint * 0.06 * b * exp(-dpx / 2.5);
+  }
+  return acc;
+}
+
+void main(){
+  float side = min(u_res.x, u_res.y);                    // the shorter side spans one scaled unit
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / side;
+  vec3 r = normalize(vec3(uv, -1.0));
+  float k = u_kappa, pix = 1.0 / side;
+
+  // ray vs. sphere (centre (0,0,-1/k), radius 1/k) in scaled local coords, camera at (0,0,1):
+  // k·t² + 2B·t + (k+2) = 0, solved in the form that stays exact as k → 0 (flat ground)
+  float B = r.z * (1.0 + k);
+  float D = B*B - k * (k + 2.0);
+  float bImp = (1.0 + k) * length(r.xy);                  // closest approach to the centre, radii
+  float cov = clamp((1.0 - bImp) / max(fwidth(bImp), 1e-7) + 0.5, 0.0, 1.0);   // limb coverage
+
+  vec3 col = vec3(0.0);
+  if(cov < 1.0){                                          // space: stars + atmosphere glow
+    col = vec3(0.004, 0.006, 0.016) + stars(u_E * r, pix);
+    float x = max(bImp - 1.0, 0.0);
+    col += vec3(0.32, 0.56, 1.0) * (0.7 * exp(-x * 40.0) + 0.16 * exp(-x * 9.0));
+  }
+  if(cov > 0.0){
+    float t = (k + 2.0) / (-B + sqrt(max(D, 0.0)));
+    vec2 pxy = t * r.xy;
+    float rho2 = dot(pxy, pxy);
+    vec3 p = vec3(pxy, -k * rho2 / (1.0 + sqrt(max(0.0, 1.0 - k*k*rho2))));   // on the sphere, no cancellation
+    vec3 ns = k * p + vec3(0.0, 0.0, 1.0);                // sphere normal
+    float cosi = max(-dot(r, ns), 0.02);
+    // pixel footprint on the ground (geometric mean of its two sides): uniform on a flat map,
+    // growing towards the limb — so a world point keeps its level of detail as it is panned
+    float fp = pix * t * pow(-r.z, 1.5) / sqrt(cosi);
+    float lfp = log2(fp);
+
+    // deviation from the value at the centre: Taylor terms + octave slots, all O(1) view units
+    float dev = dot(u_grad, p) + 0.5 * dot(p, u_hess * p);
+    for(int m = 0; m < MAXO; m++){
+      if(m >= u_count) break;
+      float wf = smoothstep(0.0, 1.0, -(u_jl[m] + lfp));   // fade in at the pixel scale
+      if(wf <= 0.0) break;
+      dev += u_amp[m] * wf * noise3(u_cell[m], u_key[m], u_frac[m] + u_A[m] * p);
+    }
+
+    vec3 surf = colorize(u_phase + dev * u_invL);          // the ribbon
+
+    // the globe: soft light fixed to the viewer, haze towards the limb (both vanish up close)
+    const vec3 LG = vec3(-0.34, 0.44, 0.83);
+    surf *= (0.3 + 0.7 * max(dot(ns, LG), 0.0)) / (0.3 + 0.7 * LG.z);
+    surf = mix(surf, vec3(0.45, 0.66, 1.0), 0.6 * pow(1.0 - cosi, 3.0) * smoothstep(0.1, 1.0, k));
+    col = mix(col, surf, cov);
+  }
+  outColor = vec4(col, 1.0);
+}`;
+
+/* ---------- gl boilerplate ---------- */
+function compile(type, src){
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+  return sh;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+const aloc = gl.getAttribLocation(prog, 'a_pos');
+gl.enableVertexAttribArray(aloc);
+gl.vertexAttribPointer(aloc, 2, gl.FLOAT, false, 0, 0);
+
+const U = {};
+for(const n of ['res','kappa','E','count','cell','frac','A','amp','jl','key','grad','hess',
+                'phase','invL','palette','stopN','stopT','stopC'])
+  U[n] = gl.getUniformLocation(prog, 'u_' + n);
+
+/* ---------- the field: hash, gradients, per-octave rotation and amplitude ---------- */
+const GRAD = [[1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],[1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],
+              [0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1],[1,1,0],[0,-1,1],[-1,1,0],[0,-1,-1]];
+function hash3(x, y, z, k){                    // mirror of hash3() in FRAG
+  let h = (Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(z, 0xcb1ab31f) ^ k) >>> 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/* R_j from an integer quaternion (w,x,y,z), rejection-sampled from a ball so the
+   rotations are spread evenly: Q_j/N_j is rational and exactly orthogonal. */
+const octCache = [];
+function oct(j){
+  let o = octCache[j];
+  if(o) return o;
+  let w, x, y, z, n, t = 0;
+  do {
+    const h = hash3(j, t++, 0x0c7a, 0x2545f491);
+    w = (h & 127) - 64; x = ((h >>> 7) & 127) - 64; y = ((h >>> 14) & 127) - 64; z = ((h >>> 21) & 127) - 64;
+    n = w*w + x*x + y*y + z*z;
+  } while(n > 4096 || n < 256);
+  const Q = [w*w + x*x - y*y - z*z, 2*(x*y - w*z),         2*(x*z + w*y),
+             2*(x*y + w*z),         w*w - x*x + y*y - z*z, 2*(y*z - w*x),
+             2*(x*z - w*y),         2*(y*z + w*x),         w*w - x*x - y*y + z*z];   // row-major
+  return octCache[j] = { Q: Q.map(BigInt), N: BigInt(n), Rd: Q.map(q => q / n) };
+}
+const keyOf = j => hash3(j, 0x6a09e667, 0xbb67ae85, par.seed);
+
+/* a_j is DEFINED as the exact dyadic rational M·2^{-(52+e)}, e = ⌊Hj⌋ — so it is the
+   same number at every precision F and never underflows, however deep j goes. */
+function ampParts(j){ const x = par.H * j, e = Math.floor(x); return [Math.round(Math.pow(2, 52 - (x - e))), e]; }
+function ampB(j, F){ const [M, e] = ampParts(j), s = F - 52 - e; return s >= 0 ? BigInt(M) << BigInt(s) : BigInt(M) >> BigInt(-s); }
+
+// gradient noise + analytic gradient in doubles (mirror of noise3() in FRAG); out = [n, ∂x, ∂y, ∂z]
+function noiseGD(cx, cy, cz, key, x, y, z, out){
+  const ux = x*x*x*(x*(x*6 - 15) + 10), uy = y*y*y*(y*(y*6 - 15) + 10), uz = z*z*z*(z*(z*6 - 15) + 10);
+  const dux = 30*x*x*(x*(x - 2) + 1), duy = 30*y*y*(y*(y - 2) + 1), duz = 30*z*z*(z*(z - 2) + 1);
+  const X1 = (cx + 1) >>> 0, Y1 = (cy + 1) >>> 0, Z1 = (cz + 1) >>> 0;
+  const ga = GRAD[hash3(cx, cy, cz, key) >>> 28], gb = GRAD[hash3(X1, cy, cz, key) >>> 28];
+  const gc = GRAD[hash3(cx, Y1, cz, key) >>> 28], gd = GRAD[hash3(X1, Y1, cz, key) >>> 28];
+  const ge = GRAD[hash3(cx, cy, Z1, key) >>> 28], gf = GRAD[hash3(X1, cy, Z1, key) >>> 28];
+  const gg = GRAD[hash3(cx, Y1, Z1, key) >>> 28], gh = GRAD[hash3(X1, Y1, Z1, key) >>> 28];
+  const x1 = x - 1, y1 = y - 1, z1 = z - 1;
+  const va = ga[0]*x  + ga[1]*y  + ga[2]*z,  vb = gb[0]*x1 + gb[1]*y  + gb[2]*z;
+  const vc = gc[0]*x  + gc[1]*y1 + gc[2]*z,  vd = gd[0]*x1 + gd[1]*y1 + gd[2]*z;
+  const ve = ge[0]*x  + ge[1]*y  + ge[2]*z1, vf = gf[0]*x1 + gf[1]*y  + gf[2]*z1;
+  const vg = gg[0]*x  + gg[1]*y1 + gg[2]*z1, vh = gh[0]*x1 + gh[1]*y1 + gh[2]*z1;
+  const k0 = vb - va, k1 = vc - va, k2 = ve - va, k3 = va - vb - vc + vd;
+  const k4 = va - vc - ve + vg, k5 = va - vb - ve + vf, k6 = -va + vb + vc - vd + ve - vf - vg + vh;
+  out[0] = va + ux*k0 + uy*k1 + uz*k2 + ux*uy*k3 + uy*uz*k4 + uz*ux*k5 + ux*uy*uz*k6;
+  for(let i = 0; i < 3; i++)
+    out[1+i] = ga[i] + ux*(gb[i] - ga[i]) + uy*(gc[i] - ga[i]) + uz*(ge[i] - ga[i])
+             + ux*uy*(ga[i] - gb[i] - gc[i] + gd[i]) + uy*uz*(ga[i] - gc[i] - ge[i] + gg[i])
+             + uz*ux*(ga[i] - gb[i] - ge[i] + gf[i]) + ux*uy*uz*(-ga[i] + gb[i] + gc[i] - gd[i] + ge[i] - gf[i] - gg[i] + gh[i]);
+  out[1] += dux*(k0 + uy*k3 + uz*k5 + uy*uz*k6);
+  out[2] += duy*(k1 + uz*k4 + ux*k3 + uz*ux*k6);
+  out[3] += duz*(k2 + ux*k5 + uy*k4 + ux*uy*k6);
+}
+
+/* ---------- big-number helpers (reals as BigInt · 2^-F) ---------- */
+function bitLen(a){ if(a < 0n) a = -a; if(a === 0n) return 0; const s = a.toString(16); return (s.length - 1)*4 + 32 - Math.clz32(parseInt(s[0], 16)); }
+const _dv = new DataView(new ArrayBuffer(8));
+function fix(x, sh){                            // round(x·2^sh), exact for any double (sh integer)
+  if(x === 0 || !isFinite(x)) return 0n;
+  _dv.setFloat64(0, x);
+  const hi = _dv.getUint32(0), lo = _dv.getUint32(4), ex = (hi >>> 20) & 0x7ff;
+  let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo), e = -1074;
+  if(ex){ m |= 1n << 52n; e = ex - 1075; }
+  const t = e + sh;
+  const r = t >= 0 ? m << BigInt(t) : t < -60 ? 0n : (m + (1n << BigInt(-t - 1))) >> BigInt(-t);
+  return x < 0 ? -r : r;
+}
+const fixR = (x, sh) => { const f = Math.floor(sh); return fix(x * Math.pow(2, sh - f), f); };   // real sh
+function toDbl(X, sh){                          // X·2^-sh as a double, no intermediate overflow
+  if(X === 0n) return 0;
+  const neg = X < 0n; if(neg) X = -X;
+  const k = Math.max(0, bitLen(X) - 62), e = k - sh, e1 = Math.trunc(e / 2);
+  const r = Number(X >> BigInt(k)) * Math.pow(2, e1) * Math.pow(2, e - e1);
+  return neg ? -r : r;
+}
+function isqrt(n){
+  if(n < 2n) return n;
+  let x = 1n << BigInt((bitLen(n) >> 1) + 1);
+  for(;;){ const y = (x + n / x) >> 1n; if(y >= x) return x; x = y; }
+}
+const floorDiv = (a, b) => { const q = a / b; return (a < 0n && q * b !== a) ? q - 1n : q; };   // b > 0
+const crossB = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0]/l, a[1]/l, a[2]/l]; };
+const smooth01 = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t*t*(3 - 2*t); };
+
+// 2^j R_j c, exact, as BigInts @2^F (floor division: error < 2^-F)
+function octCoord(j, C, Fb){
+  const { Q, N } = oct(j), sh = BigInt(j), P = [0n, 0n, 0n];
+  for(let r = 0; r < 3; r++) P[r] = floorDiv((Q[3*r]*C[0] + Q[3*r+1]*C[1] + Q[3*r+2]*C[2]) << sh, N);
+  return P;
+}
+// the noise value at P, exact to 2^-F: the same polynomial as noise3(), in fixed point
+function noiseExact(P, key, Fb, ONE, MASK){
+  const c = P.map(v => Number(BigInt.asUintN(32, v >> Fb)));
+  const f = P.map(v => v & MASK);
+  const v = new Array(8);
+  for(let i = 0; i < 8; i++){
+    const d = [i & 1, (i >> 1) & 1, i >> 2];
+    const g = GRAD[hash3((c[0] + d[0]) >>> 0, (c[1] + d[1]) >>> 0, (c[2] + d[2]) >>> 0, key) >>> 28];
+    let s = 0n;
+    for(let a = 0; a < 3; a++) if(g[a]){ const o = d[a] ? f[a] - ONE : f[a]; s += g[a] > 0 ? o : -o; }
+    v[i] = s;
+  }
+  const fade = t => { const t3 = (((t*t) >> Fb) * t) >> Fb; return (t3 * (((t * (6n*t - 15n*ONE)) >> Fb) + 10n*ONE)) >> Fb; };
+  const lerp = (a, b, t) => a + (((b - a) * t) >> Fb);
+  const u = f.map(fade);
+  const x0 = lerp(v[0], v[1], u[0]), x1 = lerp(v[2], v[3], u[0]), x2 = lerp(v[4], v[5], u[0]), x3 = lerp(v[6], v[7], u[0]);
+  return lerp(lerp(x0, x1, u[1]), lerp(x2, x3, u[1]), u[2]);
+}
+
+/* ---------- state ----------
+   view.C: the exact view centre (unit vector, BigInt @2^F); view.e1: screen-right
+   direction (double, tangent at C); view.L: zoom level, altitude h = 2^-L radii. */
+const par  = { H: 0.7, seed: 0x1f0e5, pal: 'journey' };
+const view = { C: null, F: 128, e1: null, L: L_HOME };
+function setCentre(n, e1){
+  view.C = norm(n).map(x => fix(x, view.F));
+  normalizeC();
+  view.e1 = e1;
+  orthoFrame();
+}
+function normalizeC(){
+  const Fb = BigInt(view.F), [x, y, z] = view.C, r = isqrt(x*x + y*y + z*z);
+  view.C = view.C.map(c => (c << Fb) / r);
+}
+function nrm(){ return norm(view.C.map(c => toDbl(c, view.F))); }
+function orthoFrame(){                          // e1 ⟂ n, unit; e2 = n × e1
+  const n = nrm(), e = view.e1, d = dot(e, n);
+  view.e1 = norm([e[0] - d*n[0], e[1] - d*n[1], e[2] - d*n[2]]);
+}
+function frameE(){ const n = nrm(), e1 = view.e1; return [e1, cross(n, e1), n]; }
+function ensurePrecision(){
+  const need = Math.max(128, Math.ceil(view.L) + 96);
+  if(view.F >= need) return;
+  const sh = BigInt(need + 64 - view.F);
+  view.C = view.C.map(c => c << sh);
+  view.F = need + 64;
+}
+
+/* ---------- the colour gauge ----------
+   Φ is the ribbon position the shader adds to every pixel. The ribbon period is
+   Λ = KBAND·σ_visible·2^{-HL} in field units; at depth the centre value is ~1/Λ ~ 2^{HL}
+   bands up the ribbon, far outside a float — so Φ is never recomputed from it. Instead
+   it is carried frame to frame by the rule "the world point at the centre keeps its
+   colour": its value moves by V − V' (exact, tiny, big integers) and by the part of it
+   that the shader itself draws (dev0), and Λ rescales under a zoom. A pan leaves Λ
+   alone, and the rule is then exact for EVERY point on the screen, not just the centre.
+   A new field (H, seed) simply holds Φ where it is — there is nothing to carry it from.
+   Only a fresh load derives Φ from the centre value itself. */
+let phase = null, prevV = null, prevF = 0, prevL = 0, prevT = 0, prevDev0 = 0;
+const resetGauge = () => { prevV = null; };   // a different field: hold Φ, do not correct it
+function exactPhase(Z, F, HL, sv){
+  const Lam = fixR(KBAND * sv, F - HL);
+  if(Lam <= 0n) return PHASE0;
+  const m = ((Z % Lam) + Lam) % Lam;
+  return PHASE0 + Number((m << 30n) / Lam) / 1073741824;
+}
+
+/* ---------- per-frame uniforms ---------- */
+const uCell = new Uint32Array(3*MAXO), uFrac = new Float32Array(3*MAXO), uA = new Float32Array(9*MAXO);
+const uAmp = new Float32Array(MAXO), uJL = new Float32Array(MAXO), uKey = new Uint32Array(MAXO);
+const uE = new Float32Array(9), uH = new Float32Array(9);
+// A_j = 2^{j-L} R_j E, column-major: scaled local coords → octave-j lattice coords
+function octA(j, E, L){
+  const R = oct(j).Rd, sc = Math.pow(2, j - L), A = new Float64Array(9);
+  for(let c = 0; c < 3; c++) for(let r = 0; r < 3; r++) A[3*c + r] = sc * (R[3*r]*E[c][0] + R[3*r+1]*E[c][1] + R[3*r+2]*E[c][2]);
+  return A;
+}
+const S = {};                                   // scalar uniforms
+
+function build(){
+  ensurePrecision();
+  const H = par.H, L = view.L, Lf = Math.floor(L), HL = H * L;
+  const F = view.F, Fb = BigInt(F), ONE = 1n << Fb, MASK = ONE - 1n;
+  const E = frameE(), Jlo = Math.max(0, Lf - CO), o4 = [0, 0, 0, 0], o5 = [0, 0, 0, 0];
+  let V = 0n;                                   // exact value of the smooth (coarse) part, @2^F
+  const g = [0, 0, 0];                          // its slope, view units per scaled unit
+  const hs = uH.fill(0);                        // its Hessian (symmetric, so layout-agnostic)
+
+  // octave j, share w, enters as constant (exact) + slope and curvature (doubles)
+  const taylor = (j, P, w) => {
+    const key = keyOf(j), d = j - L;
+    let term = (ampB(j, F) * noiseExact(P, key, Fb, ONE, MASK)) >> Fb;
+    if(w !== 1) term = (term * fix(w, F)) >> Fb;
+    V += term;
+    if((1 - H) * d < -32) return;                               // slope below float resolution
+    const cells = P.map(v => Number(BigInt.asUintN(32, v >> Fb))), fr = P.map(v => toDbl(v & MASK, F));
+    const A = octA(j, E, L), wa = w * Math.pow(2, -H * d);      // a_j / 2^{-HL}
+    noiseGD(cells[0], cells[1], cells[2], key, fr[0], fr[1], fr[2], o4);
+    for(let c = 0; c < 3; c++) g[c] += wa * (A[3*c]*o4[1] + A[3*c+1]*o4[2] + A[3*c+2]*o4[3]);   // A^T ∇n
+    if((2 - H) * d < -30) return;
+    // Hessian of n by central differences of the analytic gradient (the noise is C²), then A^T ∇²n A
+    const e = 1 / 1024, Hn = new Float64Array(9);
+    for(let k = 0; k < 3; k++){
+      for(const sgn of [1, -1]){
+        const c = cells.slice(), f = fr.slice();
+        f[k] += sgn * e;
+        if(f[k] >= 1){ f[k] -= 1; c[k] = (c[k] + 1) >>> 0; } else if(f[k] < 0){ f[k] += 1; c[k] = (c[k] - 1) >>> 0; }
+        noiseGD(c[0], c[1], c[2], key, f[0], f[1], f[2], o5);
+        for(let r = 0; r < 3; r++) Hn[3*r + k] += sgn * o5[1 + r] / (2 * e);
+      }
+    }
+    for(let a = 0; a < 3; a++) for(let b = 0; b < 3; b++){
+      let sum = 0;
+      for(let r = 0; r < 3; r++) for(let q = 0; q < 3; q++) sum += A[3*a + r] * Hn[3*r + q] * A[3*b + q];
+      hs[3*a + b] += wa * sum;
+    }
+  };
+
+  for(let m = 0; m < MAXO; m++){
+    if(m >= OCT){ uAmp[m] = 0; uJL[m] = 99; continue; }
+    const j = Jlo + m, P = octCoord(j, view.C, Fb), A = octA(j, E, L);
+    for(let r = 0; r < 3; r++){
+      uCell[3*m + r] = Number(BigInt.asUintN(32, P[r] >> Fb));
+      uFrac[3*m + r] = toDbl(P[r] & MASK, F);
+    }
+    uA.set(A, 9*m);
+    const wc = smooth01(j - L + CO + 1);                        // coarse end: hand-off to the Taylor part
+    uAmp[m] = Math.pow(2, -H * (j - L)) * wc;
+    uJL[m]  = j - L;
+    uKey[m] = keyOf(j);
+    if(wc < 1) taylor(j, P, 1 - wc);
+  }
+  for(let j = Jlo - 1; j >= 0; j--)                             // every coarser octave: exact constant,
+    taylor(j, octCoord(j, view.C, Fb), 1);                      // slope + curvature while they matter
+
+  S.grad = g;
+
+  // expected spread of what is on screen (view units) — depends only on H, frac(L), resolution
+  const lfp = Math.log2(1 / Math.min(canvas.width, canvas.height));
+  let v2 = 0;
+  for(let j = Math.max(0, Lf - 60); j <= Lf + 14; j++){
+    const d = j - L, wf = smooth01(-(d + lfp)), a = Math.pow(2, -H * d) * wf;
+    v2 += a * a * Math.min(VAR_N, 0.26 * VAR_G * Math.pow(4, d));   // coarse octaves: a slope across the screen
+  }
+  const sv = Math.sqrt(v2);
+  S.invL = 1 / (KBAND * sv);
+
+  // what the shader draws at the centre itself (p = 0, so the Taylor terms vanish)
+  let dev0 = 0;
+  for(let m = 0; m < OCT; m++){
+    const wf = smooth01(-(uJL[m] + lfp));
+    if(wf <= 0) break;
+    noiseGD(uCell[3*m], uCell[3*m+1], uCell[3*m+2], uKey[m], uFrac[3*m], uFrac[3*m+1], uFrac[3*m+2], o4);
+    dev0 += uAmp[m] * wf * o4[0];
+  }
+
+  // the gauge: the world point that was at the centre keeps its ribbon position (see above)
+  const HLi = Math.floor(HL), inView = X => toDbl(X, F - HLi) * Math.pow(2, HL - HLi);   // field → view units
+  let ph = phase;                                               // a phase restored from the URL stands
+  if(prevV !== null){
+    ph = null;
+    const Dv = F === prevF ? prevV - V
+             : F > prevF   ? (prevV << BigInt(F - prevF)) - V : (prevV >> BigInt(prevF - F)) - V;
+    const d = (inView(Dv) + Math.pow(2, H * (L - prevL)) * prevDev0) * S.invL;   // how far it moved, in bands
+    if(isFinite(d) && Math.abs(d) < 1e6) ph = prevT - d;
+  }
+  phase = ph === null ? exactPhase(V, F, HL, sv) : ph;
+  phase -= Math.floor(phase);                                   // only fract(Φ) matters: keep it there
+  prevV = V; prevF = F; prevL = L; prevDev0 = dev0; prevT = phase + dev0 * S.invL;
+  S.phase = phase;
+
+  S.kappa = Math.pow(2, -L);
+  for(let c = 0; c < 3; c++) for(let r = 0; r < 3; r++) uE[3*c + r] = E[c][r];
+}
+
+function render(){
+  build();
+  gl.uniform2f(U.res, canvas.width, canvas.height);
+  gl.uniform1f(U.kappa, S.kappa);
+  gl.uniformMatrix3fv(U.E, false, uE);
+  gl.uniform1i(U.count, OCT);
+  gl.uniform3uiv(U.cell, uCell);
+  gl.uniform3fv(U.frac, uFrac);
+  gl.uniformMatrix3fv(U.A, false, uA);
+  gl.uniform1fv(U.amp, uAmp);
+  gl.uniform1fv(U.jl, uJL);
+  gl.uniform1uiv(U.key, uKey);
+  gl.uniform3f(U.grad, S.grad[0], S.grad[1], S.grad[2]);
+  gl.uniformMatrix3fv(U.hess, false, uH);
+  gl.uniform1f(U.phase, S.phase);
+  gl.uniform1f(U.invL, S.invL);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  updateReadouts();
+  scheduleHash();
+}
+
+/* ---------- camera motion ----------
+   The camera always looks straight down at C. Every gesture is a rotation of the
+   camera about the planet's centre that brings a grabbed world point back under
+   the cursor; it is applied to C in exact arithmetic (Rodrigues, written so that no
+   term is O(1)−O(1)), to the double frame alongside. */
+const pxToUV = (x, y) => { const u = Math.min(innerWidth, innerHeight); return { x: (x - innerWidth * 0.5) / u, y: (innerHeight * 0.5 - y) / u }; };
+const toUV = e => pxToUV(e.clientX, e.clientY);
+
+// where the ray through uv meets the ground, in scaled local coords (mirror of main())
+function hitLocal(uv, L){
+  const k = Math.pow(2, -L), rl = Math.hypot(uv.x, uv.y, 1);
+  const rx = uv.x / rl, ry = uv.y / rl, rz = -1 / rl;
+  const B = rz * (1 + k), D = B*B - k * (k + 2);
+  if(D < 0) return null;
+  const t = (k + 2) / (-B + Math.sqrt(D)), px = t * rx, py = t * ry, rho2 = px*px + py*py;
+  return [px, py, -k * rho2 / (1 + Math.sqrt(Math.max(0, 1 - k*k*rho2)))];
+}
+// a ray that misses the globe grabs the nearest point of it (dragging in space rolls the limb)
+function limbLocal(uv, L){
+  const k = Math.pow(2, -L), r = norm([uv.x, uv.y, -1]), cz = -1 / k;
+  const t = (cz - 1) * r[2], q = [t * r[0], t * r[1], 1 + t * r[2] - cz], l = Math.hypot(q[0], q[1], q[2]);
+  return [q[0] / (l * k), q[1] / (l * k), q[2] / (l * k) + cz];
+}
+// rotate the camera by θ = th·2^s about the world axis kw
+function rotateCam(kw, th, s){
+  ensurePrecision();
+  const F = view.F, Fb = BigInt(F);
+  let sinT, omc, S1, S2;
+  if(s === 0){ sinT = Math.sin(th); omc = 2 * Math.sin(th / 2)**2; S1 = fix(sinT, F); S2 = fix(omc, F); }
+  else { sinT = th * Math.pow(2, s); omc = 0.5 * sinT * sinT; S1 = fixR(th, F + s); S2 = fixR(0.5 * th * th, F + 2*s); }
+  const K = kw.map(x => fix(x, F));
+  const KC = crossB(K, view.C).map(v => v >> Fb), KKC = crossB(K, KC).map(v => v >> Fb);
+  view.C = view.C.map((c, i) => c + ((S1 * KC[i] + S2 * KKC[i]) >> Fb));
+  normalizeC();
+  const kc = cross(kw, view.e1), kkc = cross(kw, kc);
+  view.e1 = view.e1.map((e, i) => e + sinT * kc[i] + omc * kkc[i]);
+  orthoFrame();
+}
+/* rotate so that world point W (local pW at level LW) goes where V (local pV at level
+   LV, the current one) is: Q maps V → W, the camera follows Q. Written relative to
+   the centre so that at depth nothing is O(1) − O(1). */
+function grab(pV, LV, pW, LW){
+  const hr = Math.pow(2, -LV), rho = Math.pow(2, LV - LW), a = pV, b = pW.map(x => x * rho);
+  const X = [-(b[1] - a[1]) + hr * (a[1]*b[2] - a[2]*b[1]),
+              (b[0] - a[0]) + hr * (a[2]*b[0] - a[0]*b[2]),
+              hr * (a[0]*b[1] - a[1]*b[0])];          // (V × W) / h,  V = n + h·a, W = n + h·b
+  const Xn = Math.hypot(X[0], X[1], X[2]);
+  if(!(Xn > 0)) return;
+  const cosish = 1 + hr * (a[2] + b[2]) + hr * hr * dot(a, b);   // V · W
+  const E = frameE(), kw = [0, 1, 2].map(i => (E[0][i]*X[0] + E[1][i]*X[1] + E[2][i]*X[2]) / Xn);
+  if(LV < 900) rotateCam(kw, Math.atan2(hr * Xn, cosish), 0);
+  else rotateCam(kw, Xn / cosish, -LV);
+}
+function dragTo(uvOld, uvNew){
+  const L = view.L;
+  let pW = hitLocal(uvOld, L), pV = hitLocal(uvNew, L);
+  if(!pW || !pV){ if(L > 2) return; pW = pW || limbLocal(uvOld, L); pV = pV || limbLocal(uvNew, L); }
+  grab(pV, L, pW, L);
+}
+function zoomAt(uv, dL){
+  const L0 = view.L, L1 = Math.max(L_MIN, L0 + dL);
+  if(L1 === L0) return;
+  const pW = hitLocal(uv, L0);
+  view.L = L1;
+  const pV = pW && hitLocal(uv, L1);
+  if(pV) grab(pV, L1, pW, L0);                  // the point under the cursor stays under it
+}
+
+/* ---------- animation driver: inertia, double-click dive, fly back to the globe ---------- */
+let pending = false, anim = null;
+function requestRender(){ if(!pending){ pending = true; requestAnimationFrame(frame); } }
+function frame(ts){
+  pending = false;
+  if(anim && anim(ts) === false) anim = null;
+  render();
+  if(anim) requestRender();
+}
+function animZoom(uv, dL, dur){
+  const t0 = performance.now(); let done = 0;
+  anim = ts => {
+    const u = Math.min(1, Math.max(0, (ts - t0) / dur)), e = u < 0.5 ? 4*u*u*u : 1 - 4*(1 - u)**3;
+    zoomAt(uv, dL * e - done); done = dL * e;
+    return u < 1;
+  };
+  requestRender();
+}
+const flyHome = () => animZoom({ x: 0, y: 0 }, L_HOME - view.L, Math.min(2600, 500 + 25 * Math.abs(L_HOME - view.L)));
+function startInertia(vx, vy){                  // uv per ms
+  let last = null;
+  anim = ts => {
+    if(last === null){ last = ts; return true; }
+    const dt = Math.min(ts - last, 40); last = ts;
+    dragTo({ x: 0, y: 0 }, { x: vx * dt, y: vy * dt });
+    const d = Math.exp(-dt / 350); vx *= d; vy *= d;
+    return Math.hypot(vx, vy) > 3e-6;
+  };
+  requestRender();
+}
+
+/* ---------- mouse ---------- */
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); anim = null;
+  const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 800 : 1;
+  zoomAt(toUV(e), -e.deltaY * unit * 0.0024);
+  requestRender();
+}, { passive: false });
+
+let drag = null, trail = [];
+canvas.addEventListener('mousedown', e => {
+  if(e.button !== 0) return;
+  anim = null; drag = toUV(e); trail = [[performance.now(), drag]];
+  canvas.classList.add('dragging');
+});
+addEventListener('mousemove', e => {
+  if(!drag) return;
+  const uv = toUV(e), now = performance.now();
+  dragTo(drag, uv); drag = uv;
+  trail.push([now, uv]); while(trail.length > 2 && now - trail[0][0] > 90) trail.shift();
+  requestRender();
+});
+addEventListener('mouseup', () => {
+  if(!drag) return;
+  drag = null; canvas.classList.remove('dragging');
+  flingFrom(trail);
+});
+function flingFrom(tr){
+  const now = performance.now();
+  if(tr.length < 2 || now - tr[tr.length - 1][0] > 60) return;
+  const [t0, a] = tr[0], [t1, b] = tr[tr.length - 1];
+  if(t1 - t0 < 8) return;
+  const vx = (b.x - a.x) / (t1 - t0), vy = (b.y - a.y) / (t1 - t0);
+  if(Math.hypot(vx, vy) > 2e-4) startInertia(vx, vy);
+}
+canvas.addEventListener('dblclick', e => { e.preventDefault(); animZoom(toUV(e), 1.5, 420); });
+// Safari reports a trackpad pinch as gesture events, not as ctrl+wheel (on iOS the touch handlers below own it)
+let gScale = 1;
+addEventListener('gesturestart', e => { e.preventDefault(); gScale = e.scale; });
+addEventListener('gesturechange', e => {
+  e.preventDefault();
+  if(touches && touches.length) return;
+  anim = null; zoomAt(toUV(e), Math.log2(e.scale / gScale)); gScale = e.scale; requestRender();
+});
+addEventListener('gestureend', e => e.preventDefault());
+
+/* ---------- touch: one finger = spin / pan, two = pinch-zoom about the midpoint ---------- */
+let touches = null, ttrail = [];
+const touchList = e => Array.from(e.touches).slice(0, 2).map(t => ({ id: t.identifier, x: t.clientX, y: t.clientY }));
+canvas.addEventListener('touchstart', e => { e.preventDefault(); anim = null; touches = touchList(e); ttrail = []; }, { passive: false });
+canvas.addEventListener('touchend', e => {
+  const was = touches ? touches.length : 0;
+  touches = touchList(e);
+  if(was === 1 && touches.length === 0) flingFrom(ttrail);
+  ttrail = [];
+});
+canvas.addEventListener('touchcancel', e => { touches = touchList(e); ttrail = []; });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const now = touchList(e);
+  if(!touches || now.length !== touches.length || !now.every((t, i) => t.id === touches[i].id)){ touches = now; return; }
+  if(now.length === 1){
+    const uv = pxToUV(now[0].x, now[0].y);
+    dragTo(pxToUV(touches[0].x, touches[0].y), uv);
+    const t = performance.now(); ttrail.push([t, uv]); while(ttrail.length > 2 && t - ttrail[0][0] > 90) ttrail.shift();
+  } else if(now.length === 2){
+    const mid = a => pxToUV((a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
+    const dist = a => Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+    const m1 = mid(now);
+    dragTo(mid(touches), m1);
+    zoomAt(m1, Math.log2(dist(now) / dist(touches)));
+  }
+  touches = now;
+  requestRender();
+}, { passive: false });
+
+/* ---------- panel, keys ---------- */
+const $ = id => document.getElementById(id);
+function setH(v){ par.H = v; $('H').value = v; $('hVal').textContent = v.toFixed(2); resetGauge(); requestRender(); }
+function newPlanet(seed){ par.seed = seed >>> 0; resetGauge(); requestRender(); }
+$('H').addEventListener('input', e => setH(parseFloat(e.target.value)));
+
+/* palettes: `journey` is the procedural ribbon in the shader (seg6/colorize), the others
+   are (t, colour) stops on the unit loop — one loop is KBAND·σ of field value, so a
+   plateau 0.1 wide is 1σ. A repeated colour makes a plateau, a narrow spike a line. */
+const PALETTES = {
+  journey: null,
+  sky:   [[0.00,'#2e7fd6'],[0.30,'#4f9be3'],[0.40,'#bcdbf5'],[0.45,'#fafcfe'],[0.64,'#fafcfe'],
+          [0.72,'#cbd4e0'],[0.78,'#cbd4e0'],[0.86,'#2e7fd6']],
+  water: [[0.00,'#0a2647'],[0.12,'#0a2647'],[0.18,'#144e86'],[0.30,'#144e86'],[0.35,'#1f8fa8'],
+          [0.42,'#1f8fa8'],[0.455,'#62d3d4'],[0.485,'#62d3d4'],[0.50,'#eefafa'],[0.515,'#62d3d4'],
+          [0.545,'#62d3d4'],[0.58,'#1f8fa8'],[0.65,'#1f8fa8'],[0.70,'#144e86'],[0.82,'#144e86'],
+          [0.88,'#0a2647']],
+  atlas: [[0.00,'#1b4f8a'],[0.16,'#1b4f8a'],[0.20,'#4a90c8'],[0.235,'#4a90c8'],[0.24,'#e8dcb5'],
+          [0.26,'#e8dcb5'],[0.265,'#7fae5c'],[0.34,'#7fae5c'],[0.36,'#4f8a42'],[0.41,'#4f8a42'],
+          [0.43,'#8a7a5c'],[0.47,'#8a7a5c'],[0.48,'#f4f4f2'],[0.52,'#f4f4f2'],[0.53,'#8a7a5c'],
+          [0.57,'#8a7a5c'],[0.59,'#4f8a42'],[0.64,'#4f8a42'],[0.66,'#7fae5c'],[0.735,'#7fae5c'],
+          [0.74,'#e8dcb5'],[0.76,'#e8dcb5'],[0.765,'#4a90c8'],[0.80,'#4a90c8'],[0.84,'#1b4f8a']],
+  dusk:  [[0.00,'#1c1f4d'],[0.14,'#1c1f4d'],[0.22,'#5b3a7a'],[0.30,'#5b3a7a'],[0.37,'#b8607a'],
+          [0.43,'#b8607a'],[0.47,'#efa26b'],[0.485,'#efa26b'],[0.495,'#f7d98a'],[0.505,'#f7d98a'],
+          [0.515,'#efa26b'],[0.53,'#efa26b'],[0.57,'#b8607a'],[0.63,'#b8607a'],[0.70,'#5b3a7a'],
+          [0.78,'#5b3a7a'],[0.86,'#1c1f4d']],
+};
+const uStopT = new Float32Array(MAXS), uStopC = new Float32Array(MAXS * 3);
+function setPalette(name){
+  const st = PALETTES[name] ? PALETTES[name] : (name = 'journey', null);
+  par.pal = name;
+  st && st.forEach(([t, hex], i) => {
+    uStopT[i] = t;
+    for(let c = 0; c < 3; c++) uStopC[i*3 + c] = parseInt(hex.slice(1 + 2*c, 3 + 2*c), 16) / 255;
+  });
+  gl.uniform1i(U.palette, st ? 8 : 7);
+  gl.uniform1i(U.stopN, st ? st.length : 0);
+  gl.uniform1fv(U.stopT, uStopT);
+  gl.uniform3fv(U.stopC, uStopC);
+  for(const b of $('pals').children) b.classList.toggle('on', b.textContent === name);
+  requestRender();
+}
+for(const name of Object.keys(PALETTES)){
+  const b = document.createElement('button');
+  b.textContent = name; b.title = name + ' palette';
+  b.addEventListener('click', () => setPalette(name));
+  $('pals').appendChild(b);
+}
+const cyclePalette = () => {
+  const names = Object.keys(PALETTES);
+  setPalette(names[(names.indexOf(par.pal) + 1) % names.length]);
+};
+$('homeBtn').addEventListener('click', flyHome);
+$('newBtn').addEventListener('click', () => newPlanet(Math.random() * 4294967296));
+function setPanelHidden(hide){ $('panel').classList.toggle('hidden', hide); $('mini').classList.toggle('hidden', !hide); }
+$('minBtn').addEventListener('click', () => setPanelHidden(true));
+$('mini').addEventListener('click', () => setPanelHidden(false));
+const setInfo = show => $('info').classList.toggle('hidden', !show);
+$('infoBtn').addEventListener('click', () => setInfo(true));
+$('infoClose').addEventListener('click', () => setInfo(false));
+$('info').addEventListener('mousedown', e => { if(e.target === $('info')) setInfo(false); });
+addEventListener('keydown', e => {
+  if(e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT' && e.key.length > 1) return;
+  const k = e.key.toLowerCase();
+  if(k === 'h') setPanelHidden(!$('panel').classList.contains('hidden'));
+  else if(k === 'i') setInfo($('info').classList.contains('hidden'));
+  else if(k === 'escape') setInfo(false);
+  else if(k === 'g' || k === 'home') flyHome();
+  else if(k === 'n') newPlanet(Math.random() * 4294967296);
+  else if(k === 'p') cyclePalette();
+  else if(k === '+' || k === '=') animZoom({ x: 0, y: 0 }, 1, 300);
+  else if(k === '-' || k === '_') animZoom({ x: 0, y: 0 }, -1, 300);
+});
+
+/* ---------- readouts: magnification and a map scale bar at the centre ---------- */
+const SI = [[3, 'km'], [0, 'm'], [-3, 'mm'], [-6, 'µm'], [-9, 'nm'], [-12, 'pm'], [-15, 'fm'],
+            [-18, 'am'], [-21, 'zm'], [-24, 'ym'], [-27, 'rm'], [-30, 'qm']];
+const SUP = s => String(s).replace(/./g, ch => '⁰¹²³⁴⁵⁶⁷⁸⁹'['0123456789'.indexOf(ch)] || (ch === '-' ? '⁻' : ch));
+function updateReadouts(){
+  const m = view.L - L_HOME;
+  $('depth').textContent = (m < 19 ? (p => p >= 100 ? Math.round(p) : p.toFixed(p < 10 ? 2 : 1))(Math.pow(2, m))
+                                   : '10' + SUP(Math.floor(m * Math.LOG10E * Math.LN2))) + '×';
+  // metres per CSS pixel at the centre: h·R / shorter screen side, kept in log10 so nothing underflows
+  const lmpp = Math.log10(R_EARTH) - view.L * Math.log10(2) - Math.log10(Math.min(innerWidth, innerHeight));
+  const lt = lmpp + Math.log10(110), e = Math.floor(lt), f = Math.pow(10, lt - e);
+  const nice = f >= 5 ? 5 : f >= 2 ? 2 : 1;
+  $('scaleBar').style.width = Math.round(nice * Math.pow(10, e - lmpp)) + 'px';
+  let lbl;
+  if(e >= 3) lbl = (nice * Math.pow(10, e - 3)).toLocaleString('en') + ' km';
+  else if(e >= -30){ const u = SI.find(([p]) => e >= p); lbl = nice * Math.pow(10, e - u[0]) + ' ' + u[1]; }
+  else lbl = nice + '·10' + SUP(e) + ' m';
+  $('scaleLbl').textContent = lbl;
+  $('planck').textContent = lt < Math.log10(1.616e-35) ? 'below the Planck length' : '';
+}
+
+/* ---------- shareable location: the exact centre (to the precision it needs) in the URL ---------- */
+let hashTimer = 0;
+function scheduleHash(){ clearTimeout(hashTimer); hashTimer = setTimeout(writeHash, 500); }
+const hexB = b => (b < 0n ? '-' : '') + (b < 0n ? -b : b).toString(16);
+const unhexB = s => s[0] === '-' ? -BigInt('0x' + s.slice(1)) : BigInt('0x' + s);
+function writeHash(){
+  const Fu = Math.min(view.F, Math.max(64, Math.ceil(view.L) + 48)), sh = BigInt(view.F - Fu);
+  const q = `#H=${par.H}&pal=${par.pal}&ph=${S.phase.toFixed(5)}&seed=${par.seed.toString(16)}&L=${view.L.toFixed(3)}` +
+            `&F=${Fu}&c=${view.C.map(c => hexB(c >> sh)).join(',')}&e=${view.e1.map(x => +x.toFixed(9)).join(',')}`;
+  history.replaceState(null, '', q);
+}
+function readHash(){
+  const p = new URLSearchParams(location.hash.slice(1));
+  if(p.has('H')) { const v = parseFloat(p.get('H')); if(v >= 0.05 && v <= 0.95) par.H = v; }
+  if(p.has('pal') && PALETTES[p.get('pal')] !== undefined) par.pal = p.get('pal');
+  if(p.has('ph')) { const v = parseFloat(p.get('ph')); if(isFinite(v)) phase = v; }
+  if(p.has('seed')) { const v = parseInt(p.get('seed'), 16); if(isFinite(v)) par.seed = v >>> 0; }
+  if(p.has('c') && p.has('F') && p.has('e') && p.has('L')){
+    const F = parseInt(p.get('F')), c = p.get('c').split(',').map(unhexB), e1 = p.get('e').split(',').map(Number);
+    const L = parseFloat(p.get('L'));
+    if(F >= 16 && F < 1e6 && c.length === 3 && e1.length === 3 && e1.every(isFinite) && isFinite(L)){
+      view.F = F; view.C = c; view.L = Math.max(L_MIN, L); view.e1 = e1;
+      normalizeC(); orthoFrame();
+      return;
+    }
+  }
+  setCentre([0.62, -0.28, 0.73], [0.3, 0.95, 0]);
+}
+
+/* ---------- resize, go ---------- */
+function resize(){
+  const q = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.round(innerWidth * q), h = Math.round(innerHeight * q);
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+  requestRender();
+}
+addEventListener('resize', resize);
+
+try { readHash(); } catch(err){ setCentre([0.62, -0.28, 0.73], [0.3, 0.95, 0]); }
+$('H').value = par.H; $('hVal').textContent = par.H.toFixed(2);
+setPalette(par.pal);
+resize();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="figure placeholder">
+  <rect width="400" height="300" rx="6" fill="#f3f0ee"/>
+  <rect x="0.5" y="0.5" width="399" height="299" rx="6" fill="none" stroke="#e2dcd7"/>
+  <text x="200" y="156" font-family="Raleway,sans-serif" font-size="20" fill="#b9ada3" text-anchor="middle">figure</text>
+</svg>

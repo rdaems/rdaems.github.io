@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Fractional Brownian Motion From First Principles</title>
+  <meta name="description" content="An interactive talk building fractional Brownian motion up from first principles, with live in-browser demos.">
+  <link rel="canonical" href="https://rembert.daems.me/presentation/">
+
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+
+  <link rel="stylesheet" href="css/themes/classical.css" />
+
+  <!-- Small deck additions: demos, image sizing, controls. -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- Corner controls (hidden in print/PDF). -->
+  <div class="corner-ui">
+    <button id="fullscreen-btn" title="Toggle fullscreen (F)" aria-label="Toggle fullscreen">⛶</button>
+  </div>
+
+  <div class="reveal">
+    <div class="slides">
+
+      <section data-markdown="slides/01-foundations-gaussian.md" data-separator="^---$"></section>
+
+      <section data-demo="heat">
+        <h2>Diffusion</h2>
+        <p>$$ \partial_t p(x, t) = \tfrac{1}{2}\partial_{xx} p(x, t) $$</p>
+        <p class="muted small">Particles diffuse from a Dirac at the origin; the cloud's density is $\mathcal{N}(0, t)$.</p>
+        <div class="demo-controls">
+          <button id="heat-play">Play</button>
+          <button id="heat-reset">Reset</button>
+        </div>
+        <div class="split">
+          <div class="left"><canvas id="heat-dens" width="640" height="380"></canvas></div>
+          <div class="right"><canvas id="heat-grow" width="320" height="380"></canvas></div>
+        </div>
+        <p class="muted small" id="heat-readout"></p>
+      </section>
+
+      <section data-demo="wiener">
+        <h2>Wiener Paths</h2>
+        <div class="demo-controls">
+          <button id="wiener-restart">New paths</button>
+        </div>
+        <div class="split">
+          <div class="left"><canvas id="wiener-ts" width="640" height="380"></canvas></div>
+          <div class="right"><canvas id="wiener-2d" width="380" height="380"></canvas></div>
+        </div>
+      </section>
+
+      <section data-markdown="slides/02-wiener.md" data-separator="^---$"></section>
+
+      <section data-demo="scaling">
+        <h2>Zoom into a Wiener path</h2>
+        <p class="muted small">Zoom time by a; rescale height by √a. The statistical picture comes back.</p>
+        <div class="demo-controls">
+          <label class="wide">zoom <input type="range" id="scaling-factor" min="2" max="16" step="1" value="4" /> <span id="scaling-factor-val">4x</span></label>
+          <button id="scaling-reseed">New path</button>
+        </div>
+        <div class="split">
+          <div class="left"><canvas id="scaling-full" width="640" height="340"></canvas></div>
+          <div class="right"><canvas id="scaling-zoom" width="420" height="340"></canvas></div>
+        </div>
+        <p class="muted small">This is the visual meaning of $W_{at} \stackrel{d}{=} a^{1/2}W_t$.</p>
+      </section>
+
+      <section data-markdown="slides/02bis-wiener.md" data-separator="^---$"></section>
+
+      <section data-demo="hScaling">
+        <h2>Change the scaling exponent</h2>
+        <p class="muted small">Zoom time by a; rescale height by a^H. Move H and the path changes character.</p>
+        <div class="demo-controls">
+          <label class="wide">H <input type="range" id="h-scaling-H" min="0.001" max="1.00" step="0.001" value="0.50" /> <span id="h-scaling-H-val">0.50</span></label>
+          <label class="wide">zoom <input type="range" id="h-scaling-factor" min="2" max="16" step="1" value="4" /> <span id="h-scaling-factor-val">4x</span></label>
+          <button id="h-scaling-reseed">New noise</button>
+        </div>
+        <div class="split">
+          <div class="left"><canvas id="h-scaling-full" width="640" height="320"></canvas></div>
+          <div class="right"><canvas id="h-scaling-zoom" width="420" height="320"></canvas></div>
+        </div>
+        <p class="muted small">Same scaling rule, now with a tunable exponent.</p>
+      </section>
+
+      <section data-markdown="slides/03-fbm.md" data-separator="^---$"></section>
+
+      <section data-markdown="slides/04-ma-fbm.md" data-separator="^---$"></section>
+
+      <section data-demo="fractalZoom">
+        <h2>Self-similarity zoom</h2>
+        <div class="demo-controls">
+          <label class="wide">H <input type="range" id="fractal-zoom-H" min="0.001" max="1.00" step="0.001" value="0.70" /> <span id="fractal-zoom-H-val">0.70</span></label>
+        </div>
+        <canvas id="fractal-zoom-canvas" class="demo-canvas" width="960" height="470"></canvas>
+      </section>
+
+      <section data-markdown="slides/05-thanks.md" data-separator="^---$"></section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/math/math.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/markdown/markdown.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

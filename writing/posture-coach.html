@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sitting Posture Coach — Rembert Daems</title>
+  <meta name="description" content="A browser-based sitting posture coach: live feedback with all inference running in the frontend.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://rembert.daems.me/writing/posture-coach">
+  <link rel="icon" href="../img/favicon.svg?v=575bbc79" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/style.css?v=bb103eec">
+</head>
+<body>
+<div class="container">
+
+  <p><a href="../">← Rembert Daems</a></p>
+
+  <h2>Sitting Posture Coach</h2>
+  <p class="venue">Monitor and improve your sitting posture</p>
+
+  <p class="links">
+    <a class="button button-primary" href="https://github.com/pderoovere/sitting-posture-coach">code</a>
+    <a class="button" href="../sitting-posture-coach/">demo</a>
+  </p>
+
+  <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;margin-bottom:1.25rem">
+    <iframe src="https://player.vimeo.com/video/549610959?h=af4564a9ca" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+  </div>
+
+  <p>In the context of <a href="https://fullstackdeeplearning.com/">Full Stack Deep Learning</a>, my friend <a href="https://twitter.com/peterderoovere">Peter</a> asked me to collaborate on his final project for the course. We came up with <strong>Sitting Posture Coach</strong> and were selected in the <a href="https://fullstackdeeplearning.com/spring2021/projects/">top 10 of 91 projects</a> by the course TAs.</p>
+
+  <p>Maintaining a good sitting posture while working is important, especially when working from home, where ergonomic equipment may not be available and there's less incentive to sit up straight. Bad sitting posture is a major cause of back pain, neck pain, headaches and even spinal dysfunction.</p>
+
+  <p>Sitting Posture Coach is easy to set up and needs no additional infrastructure. A simple web page provides feedback to help you attain a better posture, using an AI system running locally in your browser (preserving your privacy) that analyses live images from your webcam.</p>
+
+  <p>A node.js app (running on Amazon Lightsail) serves web pages for inference and data collection. Collected images are stored as objects (Amazon S3) with metadata in a PostgreSQL database, and used to train a classification model. The trained model is converted to run in the browser (TFJS) and served by the node.js app.</p>
+
+  <p>You can <a href="../sitting-posture-coach/">try out the app</a> or view the code and a more detailed technical explanation on <a href="https://github.com/pderoovere/sitting-posture-coach">GitHub</a>.</p>
+
+  <hr>
+  <p><a href="../">← back</a></p>
+</div>
+</body>
+</html>

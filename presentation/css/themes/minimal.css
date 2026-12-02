@@ -1,0 +1,72 @@
+/*
+ * Theme: Minimal
+ * --------------
+ * Very light grey on white. Sans throughout. Almost no decoration.
+ * Tweak variables at the top.
+ */
+
+:root {
+  --bg:           #ffffff;
+  --bg-dark:      #1f2937;
+  --ink:          #1f2937;
+  --ink-soft:     #4b5563;
+  --muted:        #9ca3af;
+  --rule:         #f3f4f6;
+  --accent:       #4b5563;
+  --accent-soft:  #9ca3af;
+  --warn:         #9b2c2c;
+
+  --font-body:    "Inter", -apple-system, system-ui, "Helvetica Neue", sans-serif;
+  --font-head:    "Inter", -apple-system, system-ui, sans-serif;
+  --font-mono:    "JetBrains Mono", "SF Mono", Menlo, monospace;
+
+  --size-base:    28px;
+  --size-h1:      1.55em;
+  --size-h2:      1.15em;
+  --size-h3:      0.95em;
+  --size-small:   0.68em;
+
+  --weight-body:  300;
+  --weight-head:  400;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap');
+
+html, body { background: var(--bg); }
+.reveal { font-family: var(--font-body); font-weight: var(--weight-body); font-size: var(--size-base); color: var(--ink); letter-spacing: 0.005em; }
+
+.reveal h1, .reveal h2, .reveal h3 {
+  font-family: var(--font-head);
+  font-weight: var(--weight-head);
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+  margin-bottom: 0.6em;
+}
+.reveal h1 { font-size: var(--size-h1); font-weight: 500; }
+.reveal h2 { font-size: var(--size-h2); }
+.reveal h3 { font-size: var(--size-h3); color: var(--muted); font-weight: 300; }
+
+.reveal p { line-height: 1.55; }
+.reveal .muted { color: var(--muted); }
+.reveal .small { font-size: var(--size-small); }
+
+.reveal a { color: var(--accent); border-bottom: 1px solid var(--rule); }
+.reveal strong { font-weight: 500; }
+
+.reveal ul, .reveal ol { line-height: 1.6; }
+.reveal li + li { margin-top: 0.35em; }
+.reveal ul li::marker { color: var(--muted); }
+
+.reveal hr { border: none; border-top: 1px solid var(--rule); margin: 1.5em 0; }
+
+.reveal section.dark, .reveal section[data-background-color]:not([data-background-color="#fff"]):not([data-background-color="#ffffff"]) {
+  color: #e5e7eb;
+}
+.reveal section.dark h1, .reveal section.dark h2, .reveal section.dark h3 { color: #e5e7eb; }
+.reveal section.dark .accent { color: var(--accent-soft); }
+
+/* MathJax tuning */
+.reveal mjx-container { color: var(--ink); font-weight: 400; }
+.reveal section.dark mjx-container { color: #e5e7eb; }

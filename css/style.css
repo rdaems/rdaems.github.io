@@ -1,0 +1,226 @@
+/* Single minimal stylesheet — no framework, no JavaScript.
+   Ink on paper, after Tolkien's own maps: IM Fell English (OFL) for the
+   lettering — names, headings, labels in spaced small capitals — EB Garamond
+   (OFL) for everything you read, black ink with red for the few accents,
+   and little hatched mountains between the sections (img/mountains.svg). */
+
+@font-face { font-family: "Fell"; src: url("fell.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Fell"; src: url("fell-italic.woff2") format("woff2"); font-style: italic; font-display: swap; }
+@font-face { font-family: "Fell SC"; src: url("fell-sc.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Garamond"; src: url("garamond.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Garamond"; src: url("garamond-italic.woff2") format("woff2"); font-weight: 400 600; font-style: italic; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --paper-deep: #f4f1ea;
+  --ink: #2b2118;
+  --ink-soft: #6b5b48;
+  --rule: #cfc6b4;
+  --red: #9b2f1f;
+  --serif: "Garamond", "EB Garamond", Garamond, Georgia, serif;
+  --fell: "Fell", "IM Fell English", var(--serif);
+  --sc: "Fell SC", "IM Fell English SC", var(--serif);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; background: var(--paper); }
+
+body {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 400 1.125rem/1.6 var(--serif);
+  background: var(--paper);
+}
+
+::selection { background: rgba(155, 47, 31, 0.2); }
+
+.container {
+  max-width: 50rem;
+  margin-inline: auto;
+  padding: 4rem clamp(1.1rem, 5vw, 2.5rem) 5rem;
+}
+
+/* ── Lettering ──────────────────────────────────────────────────────── */
+
+h1, h2 { font-weight: 400; line-height: 1.15; }
+h1 { font: 400 clamp(2.4rem, 6vw, 3.1rem)/1.05 var(--fell); margin: 0 0 0.4rem; letter-spacing: 0.01em; }
+/* Section titles are lettered like regions on the map: spaced capitals. */
+h2 {
+  font: 400 1.05rem/1.2 var(--sc);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  text-align: center;
+  margin: 0 0 2rem;
+  text-indent: 0.32em;   /* balances the spacing after the last letter */
+}
+h3 { font-size: inherit; font-weight: 600; margin: 2rem 0 0.75rem; }
+
+p { margin: 0 0 1.1rem; }
+
+a { color: var(--red); text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.25s; }
+a:hover, a:focus-visible { background-size: 100% 1px; outline: none; }
+
+strong, .me { font-weight: 600; color: var(--ink); }
+em { font-style: italic; }
+
+/* Room between the sections of the homepage. */
+#publications, #projects { margin-top: 5.5rem; }
+.container { padding-bottom: 6rem; }
+
+/* The pen mountains on a thin line: between parts of the writeups, at the foot of every page. */
+hr {
+  border: 0;
+  height: 40px;
+  margin: 3rem 0;
+  background:
+    url("../img/draw/mountains.svg") center / 200px 40px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) left 0 bottom 4px / calc(50% - 108px) 1px no-repeat,
+    linear-gradient(var(--rule), var(--rule)) right 0 bottom 4px / calc(50% - 108px) 1px no-repeat;
+}
+
+
+/* Pen work on the page itself: flourishes under titles, sketches beside papers. */
+.flourish { display: block; width: 200px; height: 16px; margin: -1.4rem auto 1.8rem; overflow: visible; }
+.flourish path { fill: none; stroke: var(--ink); stroke-width: .9; stroke-linecap: round; }
+.flourish .diamond { fill: var(--red); stroke: var(--red); }
+
+hr.end { margin: 5rem 0 0; }
+/* the homepage's, swapped in by js/scroll.js and drawn as it comes up (--p runs the rules out) */
+.range { --p: 0; position: relative; margin: 5rem 0 0; }
+.range svg { display: block; width: 200px; height: 40px; margin: 0 auto; overflow: visible; }
+.range::before, .range::after { content: ""; position: absolute; bottom: 4px; width: calc(50% - 108px); height: 1px; background: var(--rule); transform: scaleX(var(--p)); }
+.range::before { left: 0; transform-origin: right; }
+.range::after { right: 0; transform-origin: left; }
+
+img, video, iframe { max-width: 100%; height: auto; }
+video { display: block; margin-bottom: 1.25rem; border: 1px solid var(--rule); }
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 3rem);
+  align-items: center;
+  margin-bottom: 2.75rem;
+}
+/* The portrait: the photo in its own colours, a white mat and a soft edge. */
+.profile {
+  display: block;
+  width: 152px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid #d6d0c6;
+  padding: 5px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, 0.08), 0 6px 14px -8px rgba(60, 40, 20, 0.18);
+}
+/* The ink well (js/ink.js): blobs drifting as Ornstein–Uhlenbeck processes. */
+
+.role { margin: 0 0 1rem; font: italic 1.2rem/1.4 var(--fell); color: var(--ink); }
+
+nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; font: 400 1rem/1.6 var(--sc); letter-spacing: 0.06em; }
+nav a { color: var(--ink-soft); }
+nav a:hover { color: var(--red); }
+
+.about { max-width: 40rem; }
+
+/* ── Publications: the sketch on the left, then the entry ─────────────── */
+
+.pub {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-bottom: 2.4rem;
+}
+.pub:last-child { margin-bottom: 0; }
+.sketch { display: block; width: 100%; height: auto; margin-top: 0.2rem; }
+.sketch svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* the links and the abstract toggle share one row; an open abstract drops below it */
+.pub .links { display: inline-flex; margin-right: 1.25rem; }
+.pub details { display: inline; }
+.pub details[open] p { display: block; }
+.pub summary {
+  display: inline-block; cursor: pointer; list-style: none;
+  font: 400 0.9rem/1.6 var(--sc); letter-spacing: 0.1em; color: var(--red);
+}
+.pub summary::-webkit-details-marker { display: none; }
+.pub summary::after { content: " ›"; display: inline-block; transition: transform 0.2s; }
+.pub details[open] summary::after { transform: rotate(90deg); }
+.pub details p { margin: 0.2rem 0 0.4rem; }
+
+.pub h3 { margin: 0; font-size: 1.15rem; line-height: 1.35; }
+.pub h3 a { color: var(--ink); }
+.pub h3 a:hover { color: var(--red); }
+.pub p { margin: 0.3rem 0 0; }
+.authors, .venue { color: var(--ink-soft); font-size: 0.98rem; }
+.pub .venue { color: var(--ink); }
+.venue { font-style: italic; }
+.venue strong { font-style: normal; }
+.links { display: flex; flex-wrap: wrap; gap: 0.2rem 1.25rem; font: 400 0.9rem/1.6 var(--sc); letter-spacing: 0.1em; }
+
+/* ── Projects: as the papers, the drawing a little narrower (it is square) ── */
+
+.project .sketch { width: 5.6rem; margin-left: auto; margin-right: auto; }
+
+/* ── Buttons (writeup pages) ────────────────────────────────────────── */
+
+.button {
+  display: inline-block;
+  padding: 0.2em 1em;
+  border: 1px solid var(--ink);
+  font: 400 0.95rem/1.6 var(--sc);
+  letter-spacing: 0.1em;
+  color: var(--ink);
+  background: none;
+}
+.button:hover { color: var(--red); border-color: var(--red); }
+.button-primary { background: var(--ink); color: var(--paper); }
+.button-primary:hover { background: var(--red); color: var(--paper); }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.grid-3 video { margin-bottom: 0; }
+
+/* ── Tooltip ────────────────────────────────────────────────────────── */
+
+.tip { border-bottom: 1px dotted var(--ink-soft); cursor: help; position: relative; }
+.tip::after {
+  content: attr(data-tip);
+  position: absolute; left: 50%; bottom: 140%; transform: translateX(-50%);
+  white-space: nowrap; background: var(--paper-deep); color: var(--ink);
+  border: 1px solid var(--rule);
+  font: italic 0.9rem/1.4 var(--fell); padding: 2px 10px;
+  opacity: 0; pointer-events: none;
+}
+.tip:hover::after { opacity: 1; }
+
+/* ── Small screens ──────────────────────────────────────────────────── */
+
+@media (max-width: 620px) {
+  .container { padding-top: 2.5rem; }
+  body { font-size: 1.0625rem; }
+  .card { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .card nav { justify-content: center; }
+  .profile { width: 132px; }
+  .pub { grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0.9rem; }
+  .grid-3 { grid-template-columns: 1fr; }
+}
+
+/* ── The name, in typewriter ───────────────────────────────────────── */
+
+@font-face { font-family: "Typewriter"; src: url("typewriter.woff2") format("woff2"); font-display: swap; }
+.card h1 { font-family: "Typewriter", "Courier New", monospace; letter-spacing: 0; }
+
+/* ── Pen work on the text ───────────────────────────────────────────── */
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* a title lettered by pen (js/scroll.js): outline drawn, then inked */
+.lettered { display: block; margin: 0 auto; overflow: visible; }
+.lettered text { fill: var(--ink); fill-opacity: 0; stroke: var(--ink); stroke-width: 0.45; }
